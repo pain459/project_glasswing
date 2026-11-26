@@ -68,7 +68,7 @@ Makefile           Stack lifecycle, secrets checks, backup targets
 ### Prerequisites
 
 - Ubuntu server with Docker Engine and the Compose plugin
-- NVIDIA driver and container toolkit if you want GPU workloads (Ollama, Plex transcoding)
+- NVIDIA driver and container toolkit if you want GPU workloads (vLLM, ComfyUI, Plex transcoding)
 - Mounted storage for models, media, and the backup disk
 - An Infisical instance (the `infisical` stack provides one)
 
@@ -172,7 +172,7 @@ On a fresh host, register the secrets first ([REBUILD.md](REBUILD.md) phases 5â€
 Then bring up individual stacks, or reconcile everything:
 
 ```bash
-make up STACK=ollama
+make up STACK=vllm
 make restart-all
 ```
 
@@ -189,8 +189,8 @@ make restart-all
 | `make check STACK=name` | Validate Compose config, then show status |
 | `make status` | Show every running container |
 | `make list-stacks` | List discovered stacks |
-| `make ollama-model` | Rebuild the coding model from its checked-in Modelfile |
-| `make ai-preflight` | Validate GPU access, Ollama settings, model limits, and OpenCode connectivity |
+| `make vllm-model MODEL=name` | Switch the active vLLM model (`list` shows available models) |
+| `make ai-preflight` | Validate the vLLM/OpenCode inference baseline |
 | `make mcp-preflight` | Complete an MCP handshake and list tools on all three host-only endpoints |
 | `make doctor` | Preflight host IP, Docker pool headroom, port collisions, hardcoded IPs, orphan networks, restart loops, Infisical |
 | `make network` | Create the shared `glasswing` bridge (explicit subnet, no pool slot) |
@@ -200,12 +200,12 @@ make restart-all
 | `make certificates` | Create the local CA, Infisical and Portainer certificates |
 | `make certificates-check` | Verify the certificates cover the host IP and are current |
 | `make access-check` | Fail if `ACCESS.md` is out of date |
-| `make restart-all [JOBS=n]` | Redeploy every stack; Infisical and Ollama first, then n at a time |
+| `make restart-all [JOBS=n]` | Redeploy every stack; Infisical, vLLM, and TEI first, then n at a time |
 
 `make restart-all` uses `docker compose up`, not `docker restart`. Changed environment variables are applied, not ignored.
 
-It starts Infisical first (every other stack needs its secrets), then Ollama
-(the host coding agent's inference backend), then deploys the rest
+It starts Infisical first (every other stack needs its secrets), then vLLM and TEI
+(the inference and embeddings backends), then deploys the rest
 `JOBS` at a time (default 4) with per-stack logs. A failing stack prints its log
 and makes the target exit non-zero without stopping the other deploys.
 
@@ -213,10 +213,10 @@ Every lifecycle target calls the same `run_compose` macro. It validates the stac
 
 `up` also runs optional hooks owned by the stack: `stacks/<name>/pre-up.sh` before the Compose command and `stacks/<name>/post-up.sh` once the stack is healthy. Setup and validation live next to the stack instead of in extra top-level commands:
 
-- `make up STACK=ollama` starts Ollama, pulls the base model if it is missing, applies the checked-in Modelfile, and validates GPU access, runtime flags, model limits, and a non-truncated coding response.
+- `make up STACK=vllm` starts the inference backend, enforces the one-awake-model invariant, and validates GPU access, model residency, and a non-truncated coding response.
 - `make up STACK=open-notebook-mcp`, `make up STACK=steel-mcp`, and `make up STACK=serena` each start one MCP service and run a protocol-level post-up check.
 
-`make ollama-model` and `make ai-preflight` remain available for re-running one step without a redeploy.
+`make vllm-model` and `make ai-preflight` remain available for re-running one step without a redeploy.
 
 `INFISICAL_PATH` overrides the secret path for a stack. The default is `/<stack>`, and the collectors reuse `/openobserve`.
 
@@ -224,7 +224,7 @@ Every lifecycle target calls the same `run_compose` macro. It validates the stac
 
 | Stack | Port(s) | Purpose |
 | --- | --- | --- |
-| `ollama` | 11434 | Local LLM inference on the RTX 4090 |
+| `vllm` | 3043â€“3045 | Local LLM inference on the RTX 4090 |
 | `litellm` | 3035 | OpenAI-compatible gateway with token and cost tracking |
 | `flowise` | 3002 | Visual agent flows |
 | `uptime-kuma` | 3003 | Availability checks |
@@ -290,15 +290,14 @@ Serena's active project is set from the single mount line in
 `stacks/serena/repos.env` (gitignored). Change that line to switch repos, then
 redeploy with `make up STACK=serena`. Run `make mcp-preflight` after changing
 any MCP stack and `make ai-preflight` after changing the native OpenCode or
-Ollama configuration.
+vLLM configuration.
 
-Ollama and host OpenCode share one inference baseline: 131k context, 32k
-generation, temperature 0.3, thinking disabled, and a `q4_0` KV cache with flash
-attention. `q4_0` is what keeps all 66 layers of the primary model on the 4090 at
-the full 131k context; a partial offload roughly halves throughput, so the
-preflight fails rather than warns when residency drops. `OLLAMA_MAX_LOADED_MODELS=2`
-keeps `nomic-embed-text` resident beside the coding model, which is what makes
-Open Notebook notes searchable without evicting it.
+vLLM and host OpenCode share one inference baseline: 131k context, 32k
+generation, temperature 0.3, thinking disabled, and a `turboquant_k8v4` KV cache
+(FP8 keys, 4-bit values). The 3.7 GB KV budget is what keeps the whole model on
+the 4090 at the full 131k context; a partial offload roughly halves throughput,
+so the preflight fails rather than warns when residency drops. Embeddings run on
+TEI (`stacks/tei/`), so they never compete with the coding model for VRAM.
 
 `qwen3.8-opencode` is the primary model and `qwen3.6` is the failback, both on the
 same budget. `make ai-preflight` validates the container settings, the effective
@@ -423,19 +422,19 @@ For pinned-tag stacks, or when you want controlled, reviewed updates:
 
 ```bash
 # 1. Bump the tag in compose.yaml (shows diff before applying)
-./scripts/bump-image.sh ollama 0.40.11 0.40.12
+./scripts/bump-image.sh vaultwarden 1.34.3 1.34.4
 
 # 2. Commit the change
-git add stacks/ollama/compose.yaml
-git commit -m "bump: ollama to 0.40.12"
+git add stacks/vaultwarden/compose.yaml
+git commit -m "bump: vaultwarden to 1.34.4"
 
 # 3. Deploy and verify
-make up STACK=ollama
-make check STACK=ollama
+make up STACK=vaultwarden
+make check STACK=vaultwarden
 
 # 4. Rollback if needed
 git revert HEAD
-make up STACK=ollama
+make up STACK=vaultwarden
 ```
 
 ### Checking for updates
@@ -458,7 +457,7 @@ make up STACK=ollama
 ./scripts/inspect-images.sh
 
 # Show a specific stack
-./scripts/inspect-images.sh ollama
+./scripts/inspect-images.sh vaultwarden
 ```
 
 Portainer at `:9443` serves as a read-only dashboard. It monitors containers and detects available updates, but does not manage stacks. Git remains the source of truth for all configuration.

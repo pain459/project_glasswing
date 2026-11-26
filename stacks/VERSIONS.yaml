@@ -25,21 +25,13 @@ stacks:
     build-type: external
     notes: "Critical infra — secrets management, excluded from auto-update"
 
-  ollama:
-    image: ollama/ollama
-    tag: "0.40.11"
-    mutable: false
-    updated: "2026-10-20"
-    build-type: external
-    notes: "Inference backend — update manually after testing models"
-
   comfyui:
     image: glasswing/comfyui
     tag: "local"
     mutable: false
     updated: "2026-11-21"
     build-type: source
-    notes: "Self-built — pytorch/pytorch:2.14.1-cuda13.0 base + ComfyUI v0.46.0 + Manager 4.2.2. GPU arbitration with Ollama via scripts/gpu-mode.sh. Excluded from restart-all."
+    notes: "Self-built — pytorch/pytorch:2.14.1-cuda13.0 base + ComfyUI v0.46.0 + Manager 4.2.2. GPU arbitration with vLLM via scripts/gpu-mode.sh. Excluded from restart-all."
 
   homepage:
     image: ghcr.io/gethomepage/homepage
@@ -186,7 +178,7 @@ stacks:
     mutable: false
     updated: "2026-11-06"
     build-type: external
-    notes: "LLM gateway for cost tracking — routes OpenCode Ollama models, tracks spend via Postgres"
+    notes: "LLM gateway for cost tracking — routes OpenCode vLLM models, tracks spend via Postgres"
   vaultwarden:
     image: vaultwarden/server
     tag: "1.37.2"
@@ -236,7 +228,7 @@ stacks:
     mutable: false
     updated: "2026-11-14"
     build-type: external
-    notes: "Web chat UI for Ollama models — native Ollama integration, SQLite chat history"
+    notes: "Web chat UI for vLLM models — OpenAI-compatible endpoint, SQLite chat history"
 
   cyberchef:
     image: ghcr.io/gchq/cyberchef

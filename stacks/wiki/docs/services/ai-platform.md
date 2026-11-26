@@ -4,42 +4,56 @@ Local AI inference, agent workflows, observability, and RAG — all running on t
 
 ---
 
-## Ollama
+## vLLM
 
 > **Local LLM inference on NVIDIA RTX 4090**
 
-- **URL:** [http://192.168.68.62:11434](http://192.168.68.62:11434)
-- **Port:** `:11434`
-- **Container:** `glasswing-ollama`
-- **Stack:** `stacks/ollama/`
+- **URL:** [http://192.168.68.62:3043](http://192.168.68.62:3043)
+- **Ports:** `:3043` (primary), `:3044` (failback)
+- **Container:** `glasswing-vllm-qwen38`
+- **Stack:** `stacks/vllm/`
 
 ### How it works
 
-Ollama runs large language models locally on the RTX 4090 GPU. Models are pulled on-demand and cached on disk.
+vLLM serves OpenAI-compatible chat completions on the RTX 4090. The primary
+model is `qwen3.8-opencode` (27B, 131k context); `qwen3.6` is the failback on
+port 3044. Exactly one model may run at a time — the GPU is shared with ComfyUI
+and the two are arbitrated by `scripts/gpu-mode.sh`.
 
 ```
-Client (Flowise, AnythingLLM, ATLAS)
+Client (Flowise, AnythingLLM, LiteLLM/OpenCode)
     │
-    │  HTTP POST /api/generate
+    │  HTTP POST /v1/chat/completions
     ▼
-Ollama :11434
-    │
-    ├── llama3.1:8b    (general chat)
-    ├── mistral:7b     (fast inference)
-    ├── codellama:7b   (code assistance)
-    └── ... (more models)
+vLLM :3043 (qwen3.8-opencode)
+vLLM :3044 (qwen3.6, failback)
 ```
 
 ### GPU passthrough
 
-The container has direct GPU access via NVIDIA Container Toolkit. VRAM is used for model loading and inference.
+The container has direct GPU access via NVIDIA Container Toolkit. VRAM is used
+for model weights and the KV cache.
 
 ### Key endpoints
 
-- `POST /api/generate` — Text generation
-- `POST /api/chat` — Chat completion
-- `GET /api/tags` — List loaded models
-- `GET /api/version` — Health check
+- `POST /v1/chat/completions` — Chat completion (OpenAI-compatible)
+- `GET /v1/models` — List served models
+- `GET /health` — Health check
+- `POST /sleep`, `POST /wake_up` — Sleep/wake for GPU arbitration
+
+---
+
+## TEI
+
+> **CPU embeddings server**
+
+- **URL:** [http://192.168.68.62:3046](http://192.168.68.62:3046)
+- **Port:** `:3046`
+- **Container:** `glasswing-tei`
+- **Stack:** `stacks/tei/`
+
+Text Embeddings Inference serves `nomic-embed-text-v1.5` embeddings for RAG
+workloads (AnythingLLM, Open Notebook) without consuming GPU VRAM.
 
 ---
 
@@ -54,14 +68,15 @@ The container has direct GPU access via NVIDIA Container Toolkit. VRAM is used f
 
 ### How it works
 
-Drag-and-drop interface for building LLM workflows. Connects to Ollama as the model provider. Supports:
+Drag-and-drop interface for building LLM workflows. Connects to the local vLLM
+backend as the model provider. Supports:
 - Chat chains with memory
 - Tool calling (web search, code execution)
 - Document loaders for RAG
 - Conditional branching
 
 ```
-User → Flowise → Ollama (llm)
+User → Flowise → vLLM (llm)
                 ↘ Vector Store (RAG)
                 ↘ Tools (search, calculator)
 ```
@@ -79,7 +94,7 @@ User → Flowise → Ollama (llm)
 
 ### How it works
 
-Document-based AI chat. Upload PDFs, text files, or web pages, then chat with them using Ollama as the LLM backend.
+Document-based AI chat. Upload PDFs, text files, or web pages, then chat with them using vLLM as the LLM backend.
 
 ```
 Document upload
@@ -91,7 +106,7 @@ Text extraction → Chunking → Embedding
 Vector Store (local)
     │
     ▼
-Chat → Retrieve relevant chunks → Ollama generates response
+Chat → Retrieve relevant chunks → vLLM generates response
 ```
 
 ### Workspaces

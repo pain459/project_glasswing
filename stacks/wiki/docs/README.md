@@ -21,7 +21,7 @@
 | Category | Services | Highlights |
 |----------|----------|------------|
 | [Core Infrastructure](/services/infrastructure.md) | 12 | Secrets, monitoring, logging, DNS, orchestration |
-| [AI Platform](/services/ai-platform.md) | 5 | Ollama (RTX 4090), Flowise, Langfuse, RAG, SearXNG |
+| [AI Platform](/services/ai-platform.md) | 5 | vLLM (RTX 4090), Flowise, Langfuse, RAG, SearXNG |
 | [MCP Servers](/services/mcp-servers.md) | 6 | Knowledge base, browser automation, code intelligence, reverse engineering |
 | [Developer Workbench](/services/developer.md) | 8 | Git, Jupyter, databases, whiteboarding, PDF tools |
 | [World Clock](/services/world-clock.md) | 2 | World clock, Telugu Panchangam |

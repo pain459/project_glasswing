@@ -261,22 +261,22 @@ To trigger manually:
    Check GitHub releases or project changelog
 
 3. Bump the tag
-   ./scripts/bump-image.sh ollama 0.40.11 0.40.12
+   ./scripts/bump-image.sh vaultwarden 1.34.3 1.34.4
    # Shows diff, edits compose.yaml in-place
 
 4. Commit to git
-   git add stacks/ollama/compose.yaml
-   git commit -m "bump: ollama to 0.40.12"
+   git add stacks/vaultwarden/compose.yaml
+   git commit -m "bump: vaultwarden to 1.34.4"
 
 5. Deploy
-   make up STACK=ollama
+   make up STACK=vaultwarden
 
 6. Verify
-   make check STACK=ollama
+   make check STACK=vaultwarden
 
 7. Rollback if needed
    git revert HEAD
-   make up STACK=ollama
+   make up STACK=vaultwarden
 ```
 
 ### Inspect running images
@@ -286,7 +286,7 @@ To trigger manually:
 ./scripts/inspect-images.sh
 
 # Show a specific stack
-./scripts/inspect-images.sh ollama
+./scripts/inspect-images.sh vaultwarden
 ```
 
 ### Downgrading an image
@@ -1067,7 +1067,7 @@ docker system prune -a
 ### Full platform restart
 
 ```bash
-make restart-all          # Infisical, Ollama, then the rest JOBS at a time
+make restart-all          # Infisical, vLLM, TEI, then the rest JOBS at a time
 make doctor               # confirm nothing came back unhealthy
 ```
 
