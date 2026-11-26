@@ -34,6 +34,17 @@ COPY --from=build /src/package.json ./package.json
 ENV STEEL_LOCAL=true \
     NODE_ENV=production
 
+# Self-hosted steel-browser does not expose /sessions/{id}/logs or
+# /sessions/{id}/agent-traces: both return 404. Without this guard
+# steel_session_diagnostics fails with "Not Found" even though its list_live
+# mode and the browser tools work fine. Treat those 404s as "no activity
+# available" and let the existing fallback notes explain the gap.
+RUN set -eu; \
+    file=/app/dist/core/tools/session.js; \
+    grep -q "if (timelineRead.status === 'rejected' && logsRead.status === 'rejected')" "$file"; \
+    sed -i "s/if (timelineRead.status === 'rejected' && logsRead.status === 'rejected')/if (timelineRead.status === 'rejected' \&\& logsRead.status === 'rejected' \&\& logsRead.reason?.code !== 'not_found')/" "$file"; \
+    grep -q "logsRead.reason?.code !== 'not_found'" "$file"
+
 RUN chown -R node:node /app
 USER node
 
