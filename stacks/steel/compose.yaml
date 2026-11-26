@@ -6,8 +6,12 @@ services:
     extends:
       file: ../base.yaml
       service: hardened
-    # No versioned tags available; :latest is the only option
-    image: ghcr.io/steel-dev/steel-browser:latest
+    # No versioned tags available upstream, so the Dockerfile pins a digest and
+    # applies the self-hosted CDP proxy Host-header fix (steel-browser PR #297).
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: glasswing/steel-browser:0.5.4-cdp-hostfix
     container_name: glasswing-steel
     init: true
 

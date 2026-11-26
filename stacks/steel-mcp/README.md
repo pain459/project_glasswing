@@ -22,3 +22,14 @@ the Steel API/CDP listeners before rebuilding the gateway.
 The image builds Steel MCP 3.0.0 from pinned source and uses Supergateway's
 stateful Streamable HTTP transport. Update the source commit, image tag, and
 documentation together.
+
+Two self-hosted patches are applied at image build time:
+
+- `steel_session_diagnostics` treats a 404 from Steel's account-only
+  `/sessions/{id}/logs` and `/agent-traces` endpoints as "no activity"
+  instead of failing the whole tool call.
+- The inline session viewer still requires `wss://` (enforced inside Steel
+  MCP); self-hosted Steel is plain `ws://`, so use the browser tools rather
+  than the live viewer unless TLS is terminated in front of Steel.
+
+Rebuild with `make rebuild STACK=steel-mcp` after changing the Dockerfile.
