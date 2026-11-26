@@ -48,7 +48,13 @@ Host IP: `192.168.68.62` (from `GLASSWING_HOST_IP`, else `stacks/infisical/.env`
 | `virtualtabletop` | `virtualtabletop` | http://192.168.68.62:3039 | 8272/tcp | glasswing | LAN |
 | `parlour` | `parlour` | http://192.168.68.62:3040 | 3000/tcp | glasswing | LAN |
 | `open-webui` | `open-webui` | http://192.168.68.62:3041 | 8080/tcp | glasswing | LAN |
-| `comfyui` | `comfyui` | http://192.168.68.62:3042 | 8188/tcp | glasswing | LAN |
+| `comfyui-gate` | `comfyui-gate` | http://192.168.68.62:3042 | 80/tcp | glasswing | LAN |
+| `vllm` | `vllm-qwen38` | http://192.168.68.62:3043 | 8000/tcp | glasswing | LAN |
+| `vllm` | `vllm-qwen38-4bit` | http://192.168.68.62:3043 | 8000/tcp | default | LAN |
+| `vllm` | `vllm-qwen36` | http://192.168.68.62:3044 | 8000/tcp | glasswing | LAN |
+| `vllm` | `vllm-qwen36-4bit` | http://192.168.68.62:3044 | 8000/tcp | default | LAN |
+| `vllm` | `vllm-nemotron` | http://192.168.68.62:3045 | 8000/tcp | glasswing | LAN |
+| `tei` | `tei` | http://192.168.68.62:3046 | 80/tcp | glasswing | LAN |
 | `steel` | `steel` | http://192.168.68.62:3100 | 3000/tcp | glasswing | LAN |
 | `otel-collector` | `otel-collector` | http://192.168.68.62:4318 | 4318/tcp | glasswing | LAN |
 | `registry` | `registry` | http://192.168.68.62:5000 | 5000/tcp | default | LAN |
@@ -69,7 +75,6 @@ Host IP: `192.168.68.62` (from `GLASSWING_HOST_IP`, else `stacks/infisical/.env`
 | `serena` | `serena` | http://127.0.0.1:9121 | 9121/tcp | glasswing | host-only |
 | `steel` | `steel` | http://192.168.68.62:9223 | 9223/tcp | glasswing | LAN |
 | `portainer` | `portainer` | https://192.168.68.62:9443 | 9443/tcp | glasswing | LAN |
-| `ollama` | `ollama` | http://192.168.68.62:11434 | 11434/tcp | glasswing | LAN |
 | `otel-collector` | `otel-collector` | http://192.168.68.62:13133 | 13133/tcp | glasswing | LAN |
 | `serena` | `serena` | http://192.168.68.62:24282 | 24282/tcp | glasswing | LAN |
 | `plex` | `plex` | http://192.168.68.62:32400 | 32400/tcp | host | LAN |
