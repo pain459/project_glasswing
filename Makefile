@@ -295,9 +295,9 @@ restart-all: netcheck
 	$(MAKE) --no-print-directory up STACK=tei || exit 1; \
 	logdir=$$(mktemp -d); \
 	echo ""; \
-	echo "[INFO] Reconciling $(words $(filter-out infisical vllm tei comfyui,$(STACKS))) stacks, $(JOBS) at a time"; \
+	echo "[INFO] Reconciling $(words $(filter-out infisical vllm tei comfyui ollama,$(STACKS))) stacks, $(JOBS) at a time"; \
 	running=0; \
-	for stack in $(filter-out infisical vllm tei comfyui,$(STACKS)); do \
+	for stack in $(filter-out infisical vllm tei comfyui ollama,$(STACKS)); do \
 	  echo "[INFO] Deploying $$stack"; \
 	  ( \
 	    if $(MAKE) --no-print-directory up STACK=$$stack >"$$logdir/$$stack.log" 2>&1; then \
