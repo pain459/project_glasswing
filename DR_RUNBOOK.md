@@ -396,12 +396,12 @@ cd /home/ravik/src_git/project_glasswing
 
 make docker-pool     # only if /etc/docker/daemon.json was not restored
 make network         # shared 'glasswing' bridge with its explicit subnet
-make restart-all     # Infisical, Ollama, then the other stacks JOBS at a time
+make restart-all     # Infisical, vLLM, TEI, then the other stacks JOBS at a time
 ```
 
 `make restart-all` encodes the only ordering that matters: Infisical first
-(every other stack needs its secrets), Ollama second (the native coding agent's
-inference backend), everything else in parallel. `scripts/verify-stacks.sh`
+(every other stack needs its secrets), vLLM and TEI second (the inference and
+embeddings backends), everything else in parallel. `scripts/verify-stacks.sh`
 is the slow alternative — one stack at a time with a health check after each.
 
 OpenCode itself is not restored by Compose. Restore or reinstall
@@ -453,7 +453,7 @@ make doctor              # pool, shared network, ports, hardcoded IPs, restart l
 make certificates-check  # TLS covers the host IP and is not expiring
 make access-check        # ACCESS.md matches the compose files
 make mcp-preflight       # initialize and list tools on all MCP endpoints
-make ai-preflight        # verify native OpenCode and Ollama end to end
+make ai-preflight        # verify native OpenCode and vLLM end to end
 ```
 
 ### 7.2 Containers and secrets

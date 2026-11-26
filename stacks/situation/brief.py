@@ -432,15 +432,15 @@ def reason(snapshot: dict) -> str:
         "stream": False,
     }
 
-    # Ollama OpenAI-compatible endpoint
+    # vLLM OpenAI-compatible endpoint
     data = http_post(f"{VLLM_URL}/v1/chat/completions", payload)
     if data is None:
-        return "⚠️ **Brief generation failed** — Ollama is unreachable or the model is not loaded. The raw snapshot is attached below.\n\n```\n" + json.dumps(snapshot, indent=2) + "\n```"
+        return "⚠️ **Brief generation failed** — vLLM is unreachable or the model is not loaded. The raw snapshot is attached below.\n\n```\n" + json.dumps(snapshot, indent=2) + "\n```"
 
     try:
         return data["choices"][0]["message"]["content"]
     except (KeyError, IndexError) as e:
-        return f"⚠️ **Brief generation failed** — unexpected Ollama response: {e}"
+        return f"⚠️ **Brief generation failed** — unexpected vLLM response: {e}"
 
 
 # ---------------------------------------------------------------------------
