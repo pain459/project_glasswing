@@ -56,6 +56,12 @@ services:
       OTEL_SERVICE_NAME: glasswing-vllm-qwen38
       # Required for /sleep and /wake_up endpoints.
       VLLM_SERVER_DEV_MODE: "1"
+      # Both Qwen profiles run at 1.01x KV concurrency; without expandable
+      # segments the ~1.7 GiB torch pool fragments and decode logs repeated
+      # "CUDACachingAllocator ... memory allocation failed with OOM" (retried,
+      # but a latency spike per occurrence). vLLM's cumem allocator disables it
+      # around its own KV pool, so sleep mode keeps working.
+      PYTORCH_CUDA_ALLOC_CONF: "expandable_segments:True"
 
     volumes:
       - /mnt/storage/models:/models:ro
@@ -125,6 +131,7 @@ services:
     environment:
       OTEL_SERVICE_NAME: glasswing-vllm-qwen38-4bit
       VLLM_SERVER_DEV_MODE: "1"
+      PYTORCH_CUDA_ALLOC_CONF: "expandable_segments:True"
 
     volumes:
       - /mnt/storage/models:/models:ro
@@ -192,6 +199,7 @@ services:
     environment:
       OTEL_SERVICE_NAME: glasswing-vllm-qwen36
       VLLM_SERVER_DEV_MODE: "1"
+      PYTORCH_CUDA_ALLOC_CONF: "expandable_segments:True"
 
     volumes:
       - /mnt/storage/models:/models:ro
@@ -256,6 +264,7 @@ services:
     environment:
       OTEL_SERVICE_NAME: glasswing-vllm-qwen36-4bit
       VLLM_SERVER_DEV_MODE: "1"
+      PYTORCH_CUDA_ALLOC_CONF: "expandable_segments:True"
 
     volumes:
       - /mnt/storage/models:/models:ro

@@ -1,6 +1,6 @@
 // Ensure the vLLM backend for the selected LiteLLM model is awake before
-// OpenCode dispatches a request. Profiles are backend configs of one served
-// model ID, so this only ever targets the registry entry matching that ID.
+// OpenCode dispatches a request. KV profiles share a served model ID and a
+// port, so the exact registry entry is resolved to a container when ambiguous.
 import { execFile } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
@@ -12,14 +12,16 @@ const exec = promisify(execFile)
 interface RegistryEntry {
   model: string
   port: string
+  container: string
 }
 
 function readRegistry(path: string): RegistryEntry[] {
   const entries: RegistryEntry[] = []
   let model = ""
   let port = ""
+  let container = ""
   const flush = () => {
-    if (model && port) entries.push({ model, port })
+    if (model && port) entries.push({ model, port, container })
   }
   for (const line of readFileSync(path, "utf8").split("\n")) {
     if (/^\s*#/.test(line) || !line.trim()) continue
@@ -28,10 +30,13 @@ function readRegistry(path: string): RegistryEntry[] {
       flush()
       model = name[1]!
       port = ""
+      container = ""
       continue
     }
     const value = line.match(/^    port:\s*(\d+)/)
     if (value && model) port = value[1]!
+    const box = line.match(/^    container:\s*([A-Za-z0-9_.-]+)/)
+    if (box && model) container = box[1]!
   }
   flush()
   return entries
@@ -49,6 +54,34 @@ function hostIP(repo: string): string {
     }
   }
   return ip || "192.168.68.62"
+}
+
+// True/false when Docker answers, undefined when the CLI is unavailable.
+async function containerRunning(name: string): Promise<boolean | undefined> {
+  try {
+    const { stdout } = await exec("docker", ["inspect", "-f", "{{.State.Running}}", name], {
+      timeout: 3000,
+    })
+    return stdout.trim() === "true"
+  } catch {
+    return undefined
+  }
+}
+
+// /health stays 200 while a model sleeps; only /is_sleeping tells the truth.
+async function portSleeping(host: string, port: string): Promise<boolean> {
+  try {
+    const response = await fetch(`http://${host}:${port}/is_sleeping`, {
+      signal: AbortSignal.timeout(1500),
+    })
+    if (response.ok) {
+      const state = (await response.json()) as { is_sleeping?: boolean }
+      return state.is_sleeping !== false
+    }
+  } catch {
+    // Container stopped or unreachable → let switch-model start it.
+  }
+  return true
 }
 
 export default Plugin.define({
@@ -73,17 +106,17 @@ export default Plugin.define({
       const target = entries.find((entry) => entry.model === model.id)
       if (!target) return
 
-      let sleeping = true
-      try {
-        const response = await fetch(`http://${host}:${target.port}/is_sleeping`, {
-          signal: AbortSignal.timeout(1500),
-        })
-        if (response.ok) {
-          const state = (await response.json()) as { is_sleeping?: boolean }
-          sleeping = state.is_sleeping !== false
-        }
-      } catch {
-        sleeping = true // container stopped or unreachable → let switch-model start it
+      // KV profiles share a port and a served model ID, so /is_sleeping cannot
+      // distinguish k8v4 from 4-bit. When the port is ambiguous, check the
+      // selected profile's container first; otherwise the port probe suffices.
+      const ambiguous = entries.filter((entry) => entry.port === target.port).length > 1
+      let sleeping: boolean
+      if (ambiguous && target.container) {
+        const running = await containerRunning(target.container)
+        // docker unavailable (undefined) → fall back to the port probe.
+        sleeping = running === false ? true : await portSleeping(host, target.port)
+      } else {
+        sleeping = await portSleeping(host, target.port)
       }
       if (!sleeping) return
 
