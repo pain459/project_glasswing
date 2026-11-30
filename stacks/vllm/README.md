@@ -364,6 +364,24 @@ exposed on trusted networks.
   Wake time ~2s for 27B models.
 - **Level 2**: weights discarded. Wake time ~15s (reload from disk).
 
+Measured Level 1 on this host (nemotron-nano, 2026-11-30):
+
+| State | GPU used | Engine RSS (host RAM) |
+|---|---|---|
+| Awake | 12,386 MiB | 2.4 GiB |
+| Asleep | 786 MiB | 7.7 GiB |
+
+`/wake_up` returned in 0.35 s and inference worked immediately. Sleep therefore
+does what it advertises: weights stay in RAM and VRAM is released.
+
+**Switching does not use sleep, by design.** A sleeping container still reserves
+~0.8 GB of CUDA context. The awake 27B uses ~22.9 GB of 24.5 GB, leaving only
+~1.1 GB, so one sleeping neighbour fits but two would reintroduce the OOM that
+dropped sessions. KV profiles also share a port and can never be resident
+together. Every switch is therefore a stop + start (~40 s warm page cache,
+~100-105 s cold), and LiteLLM's retry window covers the gap. `/sleep` is kept
+enabled only for validation and manual use.
+
 ## Storage
 
 Model weights: `/mnt/storage/models/`
