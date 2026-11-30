@@ -123,6 +123,61 @@ wait_for_model_state() {
   return 1
 }
 
+# A container that is running but not yet answering /is_sleeping is usually
+# still loading (20-30 s for a 27B). Treat it as "starting" instead of
+# "wedged" while it is fresh, otherwise two concurrent switches can stop each
+# other's brand-new container and turn a slow start into a restart loop.
+recently_started() {
+  local container="$1" max_age="${2:-300}" started now
+  started=$(docker inspect "$container" --format '{{.State.StartedAt}}' 2>/dev/null || true)
+  [[ -n "$started" ]] || return 1
+  started=$(date -d "$started" +%s 2>/dev/null) || return 1
+  now=$(date +%s)
+  (( now - started < max_age ))
+}
+
+# Compile the decode/prefill/tool-call kernels before clients connect. vLLM
+# warns "Triton kernel JIT compilation during inference" and the first request
+# after a switch paid a latency spike plus allocator OOM retries; OpenCode's
+# first turn was the one absorbing it. Warmup makes that cost part of the
+# switch instead.
+warmup_model() {
+  local container="$1"
+  local port="$2"
+  local base="http://${HOST_IP}:${port}"
+  local served started elapsed
+  served=$(curl -sf --max-time 20 "$base/v1/models" 2>/dev/null | \
+    python3 -c "import sys,json; print(json.load(sys.stdin)['data'][0]['id'])" 2>/dev/null || true)
+  if [[ -z "$served" ]]; then
+    echo "  WARNING: could not read /v1/models for warmup." >&2
+    return 1
+  fi
+
+  started=$SECONDS
+  # 1. short decode: compiles the KV dequant / sampling path.
+  if ! curl -sf --max-time 180 "$base/v1/chat/completions" \
+      -H "Content-Type: application/json" \
+      -d "{\"model\":\"$served\",\"messages\":[{\"role\":\"user\",\"content\":\"Reply with the single word: ok\"}],\"max_tokens\":8,\"temperature\":0}" \
+      >/dev/null 2>&1; then
+    echo "  WARNING: warmup completion failed." >&2
+    return 1
+  fi
+  # 2. tool-call path (qwen3_xml) so the first agent turn does not compile it.
+  curl -sf --max-time 180 "$base/v1/chat/completions" \
+    -H "Content-Type: application/json" \
+    -d "{\"model\":\"$served\",\"messages\":[{\"role\":\"user\",\"content\":\"Run the shell tool once.\"}],\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"shell\",\"description\":\"run a shell command\",\"parameters\":{\"type\":\"object\",\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"]}}}],\"tool_choice\":\"auto\",\"max_tokens\":40,\"temperature\":0}" \
+    >/dev/null 2>&1 || true
+  # 3. a long prompt exercises prefill shapes above the tiny warmup batch.
+  curl -sf --max-time 300 "$base/v1/chat/completions" \
+    -H "Content-Type: application/json" \
+    -d "{\"model\":\"$served\",\"messages\":[{\"role\":\"user\",\"content\":\"$(python3 -c 'print("warmup " * 400)')\"}],\"max_tokens\":8,\"temperature\":0}" \
+    >/dev/null 2>&1 || true
+
+  elapsed=$(( SECONDS - started ))
+  echo "  Warmup finished in ${elapsed}s ($container, served as $served)."
+  return 0
+}
+
 # ── Commands ─────────────────────────────────────────────────────────────
 
 cmd_list() {
@@ -180,6 +235,7 @@ cmd_switch() {
   fi
 
   echo "Switching to $target ($t_container)..."
+  echo "  NOTE: clients see connection errors for roughly 20-60s while the GPU changes hands."
 
   # Step 0: the GPU can only have one consumer. ComfyUI holds VRAM until its
   # container is stopped (no mid-prompt free endpoint), so evict it first.
@@ -237,10 +293,22 @@ cmd_switch() {
       compose "$t_profile" up -d --wait --wait-timeout 180 "$t_service"
       ;;
     *)
-      echo "  $t_container is $state. Stopping it before a clean start..."
-      docker stop "$t_container" >/dev/null 2>&1 || true
-      echo "  Starting $t_service via compose (profile: ${t_profile:-default})..."
-      compose "$t_profile" up -d --wait --wait-timeout 180 "$t_service"
+      if [[ "$state" == "unresponsive" ]] && recently_started "$t_container"; then
+        echo "  $t_container started recently and is still coming up. Waiting (not restarting)..."
+        if wait_for_model_state "$t_container" "$t_port" awake 180; then
+          echo "  $t_container is awake."
+        else
+          echo "  $t_container did not become ready. Stopping it before a clean start..."
+          docker stop "$t_container" >/dev/null 2>&1 || true
+          echo "  Starting $t_service via compose (profile: ${t_profile:-default})..."
+          compose "$t_profile" up -d --wait --wait-timeout 180 "$t_service"
+        fi
+      else
+        echo "  $t_container is $state. Stopping it before a clean start..."
+        docker stop "$t_container" >/dev/null 2>&1 || true
+        echo "  Starting $t_service via compose (profile: ${t_profile:-default})..."
+        compose "$t_profile" up -d --wait --wait-timeout 180 "$t_service"
+      fi
       ;;
   esac
 
@@ -249,6 +317,7 @@ cmd_switch() {
   for _ in $(seq 1 90); do
     if model_awake "$t_container" "$t_port"; then
       echo "  $target is awake and healthy."
+      warmup_model "$t_container" "$t_port" || true
       return 0
     fi
     sleep 2

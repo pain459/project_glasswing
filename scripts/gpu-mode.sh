@@ -412,6 +412,11 @@ mode_status() {
     else
       echo "  ComfyUI:   RUNNING (not healthy)"
     fi
+    if $any_awake; then
+      echo "  WARNING: ComfyUI and a vLLM model are both resident."
+      echo "           ComfyUI's idle CUDA context holds ~390 MiB that a 27B"
+      echo "           model tuned to 1.01x KV needs; run 'make vllm-sync'."
+    fi
   else
     echo "  ComfyUI:   stopped"
   fi

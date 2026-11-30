@@ -43,9 +43,28 @@ if [[ -z "$DEFAULT_MODEL" ]]; then
   DEFAULT_MODEL="qwen3.8-opencode"
 fi
 
-# Find its container and port
-CONTAINER=$(grep -A8 "^  $DEFAULT_MODEL:" "$REGISTRY" | grep 'container:' | awk '{print $2}')
+# Find the port for the preferred model, then validate whichever container is
+# actually running on it. A KV variant on the same port serves the same model
+# ID (reconcile-model.sh deliberately accepts it), so looking the container up
+# by registry key alone would probe a stopped container.
 PORT=$(grep -A8 "^  $DEFAULT_MODEL:" "$REGISTRY" | grep 'port:' | awk '{print $2}')
+
+CONTAINER=""
+while IFS= read -r candidate; do
+  [[ -n "$candidate" ]] || continue
+  if [[ "$(docker inspect "$candidate" --format='{{.State.Status}}' 2>/dev/null || true)" == "running" ]]; then
+    CONTAINER="$candidate"
+    break
+  fi
+done < <(awk -v p="$PORT" '
+  /^  [A-Za-z0-9_.-]+:[[:space:]]*$/ { model=$1; sub(/:$/, "", model) }
+  /^    container:/ { container=$2 }
+  /^    port:/ && $2 == p && container != "" { print container; container="" }
+' "$REGISTRY")
+
+if [[ -z "$CONTAINER" ]]; then
+  CONTAINER=$(grep -A8 "^  $DEFAULT_MODEL:" "$REGISTRY" | grep 'container:' | awk '{print $2}')
+fi
 
 if [[ -z "$CONTAINER" || -z "$PORT" ]]; then
   echo "ERROR: could not resolve default model from registry." >&2

@@ -23,7 +23,9 @@ not one per profile.
 Only the OpenCode-preferred model runs; every other registered container is
 **stopped**, not slept. A slept container still holds weights in VRAM, which is
 how a small Nemotron starved the 27B into `torch.OutOfMemoryError`. A switch is
-a process restart (~55s for the 27B) rather than a ~2s sleep/wake.
+a process restart (~40 s with warm page cache, ~100-105 s cold) rather than a
+~2 s sleep/wake; LiteLLM retries cover that window so in-flight requests survive
+it (see *Session continuity across a switch*).
 
 ## Commands
 
@@ -70,10 +72,23 @@ holds weights in VRAM, which is how a small Nemotron starved the 27B into
 
 - `reconcile-model.sh` is the enforcement point. It resolves the preference,
   stops every other registered container, starts the target if needed, and
-  verifies that exactly one container is running and awake.
+  verifies that exactly one container is running and awake on the model's port.
+  - When the preference came from OpenCode (a served model ID such as
+    `qwen3.8-opencode`, not a KV variant), any running, awake container serving
+    that model's port is accepted.
+  - Passing a variant explicitly (`reconcile-model.sh qwen3.8-4bit`) enforces
+    that exact container.
+  - It evicts ComfyUI before enforcing: an idle ComfyUI CUDA context still holds
+    ~390 MiB and was enough to starve a cold vLLM start.
+  - It pins `docker update --restart=no` on every registry container.
+    Containers created before the `restart: "no"` change kept the old
+    `unless-stopped` policy and would restart-loop into an OOM.
 - `switch-model.sh` stops the outgoing model before starting the target.
   Containers that are `restarting`, unresponsive, or share the target port are
-  stopped as well.
+  stopped as well. A container that is merely still starting is not restarted.
+  After a successful switch it warms the model (short decode, tool call, and a
+  long prefill) so Triton JIT compilation happens before the first client
+  request instead of inside it.
 - `gpu-mode.sh vllm` stops every vLLM model before handing the GPU to the
   default; `gpu-mode.sh comfyui` stops all vLLM before starting ComfyUI.
 - `stacks/vllm/pre-up.sh` runs before every `make up`, `update`, `rebuild` and
@@ -92,22 +107,61 @@ All vLLM services set `restart: "no"`, overriding the `unless-stopped` default
 from `../base.yaml`. A start that cannot allocate VRAM now fails once instead of
 restart-looping; recover with `make vllm-model MODEL=<name>`. Consequence: vLLM
 does not come back by itself after a host reboot — run `make vllm-sync` (or
-`make gpu-vllm`) after boot.
+`make gpu-vllm`) after boot. Because the policy lives on the container, not in
+the file, `reconcile-model.sh` re-applies `restart=no` to any older container it
+finds.
+
+### Session continuity across a switch
+
+A switch is a graceful stop plus a cold start, so requests issued during the
+window see connection refused until the new container listens. Measured on this
+host: ~40 s with the weights in the page cache, ~100-105 s on a true cold start.
+
+LiteLLM (`stacks/litellm/litellm_config.yaml`) rides that out instead of
+returning 500 and ending the OpenCode session:
+
+- `litellm_settings.num_retries: 16`
+- `router_settings.retry_after: 8` (seconds)
+
+LiteLLM 1.108.1 caps exponential backoff at `MAX_RETRY_DELAY = 8 s`, so the
+window is roughly `num_retries × 8 s` ≈ 128-140 s. This was verified end to end
+by stopping the running vLLM container, issuing a LiteLLM request, and starting
+the container again: the request returned HTTP 200 after ~50 s instead of 500.
+
+Note that `retry_after` is read from `router_settings`; the per-deployment
+`RetryPolicy` in this LiteLLM version has no `BackoffFactor` field.
 
 ## OpenCode model selector
 
-OpenCode shows one entry per **served model ID**, not per KV profile:
+All five registry models are first-class in LiteLLM and OpenCode:
 
 ```
-litellm/qwen3.8-opencode
-litellm/qwen3.6
-litellm/llama3.1
+litellm/qwen3.8-opencode   # k8v4, 131K, default
+litellm/qwen3.8-4bit       # 4-bit KV, same served ID, larger KV/context
+litellm/qwen3.6            # failback, k8v4, 131K
+litellm/qwen3.6-4bit       # failback, 4-bit KV
+litellm/nemotron-nano      # NVIDIA Nemotron 3 Nano 4B FP8, 256K
 ```
+
+The two KV variants share a port and a served model ID with their k8v4
+sibling; only `--kv-cache-dtype` differs. They are exposed as separate
+LiteLLM `model_name`s (`qwen3.8-4bit` forwards to upstream
+`openai/qwen3.8-opencode`) so the selector can distinguish them. Selecting a
+variant in OpenCode makes the autoswitch plugin compare the selected
+**container** (`docker inspect`), not just the port, so the right profile is
+loaded — the port alone cannot tell k8v4 from 4-bit.
+
+Caveat: a direct API call to a variant alias does **not** switch the profile.
+LiteLLM just forwards to the model ID, and the request still succeeds on
+whichever profile is loaded. Only OpenCode selection (via the plugin) or
+`make vllm-model MODEL=<variant>` changes the backend.
 
 Pick with `/models` in the TUI, or `opencode run --model litellm/qwen3.6 "..."`
-for a one-off run. `/reload` refreshes the catalog after config edits. Both
+for a one-off run. Restart the TUI (or `/reload`) after editing
+`~/.config/opencode/opencode.json` so the new model entries appear. Both
 clients cap input at 122,880 tokens (131,072 − 8,192 output reserve);
-auto-compaction at 80% is unchanged.
+auto-compaction at 80% is unchanged. `nemotron-nano` is the exception: its
+served context is 256K, and the OpenCode entry caps input at 253,952.
 
 ### Automatic backend switching
 
@@ -117,13 +171,20 @@ Model selection is wired to the backend through the project-local plugin
 sleeping model is woken **before** the request is dispatched (including
 sub-agents, compaction, and title generation). Behavior:
 
-- Reads `stacks/vllm/model-registry.yaml` to map a model ID to its port.
+- Reads `stacks/vllm/model-registry.yaml` to map a model ID to its port and
+  container.
 - Checks `http://<host>:<port>/is_sleeping` (LAN IP, not `127.0.0.1` — see the
   note below). If the container is stopped or unreachable, it is treated as
   asleep and started.
-- If asleep, runs `make -C <repo> vllm-model MODEL=<model>`. That stops the
-  currently running model and starts the requested one (~55s for the 27B).
-  Concurrent prompts for the same model are serialized.
+- When several registry entries share a port (the KV variants), it inspects the
+  selected entry's **container** with `docker inspect` first, because
+  `/is_sleeping` cannot say which profile is loaded. A stopped container means
+  the selected profile must be switched to.
+- If asleep or the wrong profile, runs `make -C <repo> vllm-model MODEL=<model>`.
+  That stops the currently running model, starts the requested one, and warms
+  it (~40 s with warm page cache, ~100-105 s cold; nemotron-nano ~27 s).
+  Concurrent prompts for the same model are serialized, and LiteLLM's retry
+  window covers the swap for requests already in flight.
 
 The plugin is **project-local**: OpenCode discovers it only when launched from
 the repository directory (e.g. the TUI started in `/home/ravik/src_git/project_glasswing`).
@@ -157,14 +218,24 @@ make vllm-model MODEL=qwen3.8-opencode
 
 3. **Add a registry entry** to `model-registry.yaml`.
 
-4. **Start and switch:**
+4. **Expose it in LiteLLM** (`stacks/litellm/litellm_config.yaml`): add a
+   `model_name` + `litellm_params` block pointing at the new container's
+   `api_base`. For a KV variant of an existing model, keep the upstream
+   `model: openai/<served-id>` and use a distinct `model_name`.
+
+5. **Add it to OpenCode** (`~/.config/opencode/opencode.json`,
+   `providers.litellm.models`): the provider uses an explicit model map, so a
+   new LiteLLM entry is not discovered automatically. Give it `limit`, `body`,
+   and `cost` like its siblings.
+
+6. **Start and switch:**
    ```bash
    make up STACK=vllm
    make vllm-model MODEL=<name>
    ```
 
-5. **Restart OpenCode** (or `/reload`) so the autoswitch plugin re-reads the
-   registry and can wake the new model automatically. Until then, switch it
+7. **Restart OpenCode** (or `/reload`) so the new model entry and the
+   autoswitch plugin's registry view are current. Until then, switch it
    manually with `make vllm-model MODEL=<name>`.
 
 ## Context Window (KV cache)
@@ -187,6 +258,13 @@ collapses to ~4.5 tok/s. Do **not** use `--kv-offloading-backend native`: it
 shrinks GPU KV to ~1.6 GiB and startup fails with
 `ValueError: To serve at least one request with the model's max seq len (131072)`.
 
+All four Qwen services also set
+`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`. It reduces allocator
+fragmentation when ComfyUI or another process holds a slice of VRAM, which
+removes the repeated `CUDACachingAllocator ... memory allocation failed with OOM
+on device 0` warnings seen at startup. `/sleep` and `/wake_up` still work with
+it enabled.
+
 ### KV profiles
 
 Both models have identical KV geometry (64 layers = 48 linear + 16 full
@@ -200,16 +278,20 @@ attention, 4 KV heads, `head_dim 256`), so the same byte budgets apply.
 | 3.6 | `failback-4bit` | `vllm-qwen36-4bit` | `turboquant_4bit_nc` | 3.5e9 | 131072 | +2.71% | 179,220 (1.37×) |
 
 Each model's two profiles bind the same port (3043 / 3044) and serve the same
-model ID, so LiteLLM/OpenCode need no changes. The alt services carry a network
-alias matching the primary container name, so LiteLLM container DNS keeps
-working. Never run two profiles of the same model together — they share a port
-and the GPU. Use `make vllm-model` (it stops the active model and starts the
-target with the right profile):
+model ID. The alt services carry a network alias matching the primary container
+name, so LiteLLM container DNS keeps working. Never run two profiles of the same
+model together — they share a port and the GPU. Use `make vllm-model` (it stops
+the active model and starts the target with the right profile):
 
 ```bash
 make vllm-model MODEL=qwen3.6          # 3.6, k8v4
 make vllm-model MODEL=qwen3.6-4bit     # 3.6, 4-bit KV
 ```
+
+LiteLLM also exposes each profile under its own `model_name`
+(`qwen3.8-4bit`, `qwen3.6-4bit`), and the plugin switches containers when one is
+selected in OpenCode. A direct API call to the alias does not switch profiles —
+it forwards to the shared model ID and succeeds on whatever profile is loaded.
 
 Or directly:
 
