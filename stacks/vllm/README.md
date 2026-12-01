@@ -14,7 +14,7 @@ Replaces Ollama for all chat completions. Embeddings are handled by TEI (see `st
 | Qwen 3.6 27B | `glasswing-vllm-qwen36` | `failback` | 3044 | Failback |
 | Qwen 3.6 27B (4-bit KV) | `glasswing-vllm-qwen36-4bit` | `failback-4bit` | 3044 | Failback, alt profile |
 | Nemotron 3 Nano 4B FP8 | `glasswing-vllm-nemotron` | `lightweight` | 3045 | Lightweight / 256K |
-| Devstral Small 2 24B AWQ 4-bit | `glasswing-vllm-devstral` | `devstral` | 3047 | Coding agent / 64K |
+| Devstral Small 2 24B AWQ 4-bit | `glasswing-vllm-devstral` | `devstral` | 3047 | Coding agent / 96K k8v4 |
 
 Profiles are **alternative backend configs of the same served model ID**, not
 separate models. Both 3.8 services serve `qwen3.8-opencode`; both 3.6 services
@@ -142,7 +142,7 @@ litellm/qwen3.8-4bit       # 4-bit KV, same served ID, larger KV/context
 litellm/qwen3.6            # failback, k8v4, 131K
 litellm/qwen3.6-4bit       # failback, 4-bit KV
 litellm/nemotron-nano      # NVIDIA Nemotron 3 Nano 4B FP8, 256K
-litellm/devstral           # Devstral Small 2 24B AWQ 4-bit, 64K, Mistral coding agent
+litellm/devstral           # Devstral Small 2 24B AWQ 4-bit, 96K k8v4, Mistral coding agent
 ```
 
 The two KV variants share a port and a served model ID with their k8v4

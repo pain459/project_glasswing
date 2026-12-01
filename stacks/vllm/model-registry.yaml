@@ -51,4 +51,4 @@ models:
     service: vllm-devstral
     profile: "devstral"
     port: 3047
-    description: "Devstral Small 2 24B AWQ 4-bit — Mistral coding agent, 64K"
+    description: "Devstral Small 2 24B AWQ 4-bit — Mistral coding agent, 96K k8v4"

@@ -424,15 +424,18 @@ services:
       - "--enable-auto-tool-choice"
       - "--tool-call-parser"
       - "mistral"
-      # 24B AWQ 4-bit weights (~16 GB) leave ~6.5 GB for KV on the 4090.
-      # ministral3 GQA (40L, 8KV heads, 128hd) = ~80 KB/token at fp8 KV;
-      # 65536 tokens fits within budget. 256K native ctx is not feasible on 24 GB.
+      # 24B AWQ 4-bit weights (~16 GB) leave ~7.4 GiB of usable GPU memory.
+      # ministral3 GQA (40L, 8KV heads, 128hd) = ~74 KB/token at fp8 KV,
+      # so full 98304-token (96K) context needs 7.5 GiB — just over budget.
+      # k8v4 (FP8 keys, 4-bit values) halves it to ~37 KB/token: 96K fits
+      # with ~3.5 GiB free. +1.17% PPL (same tradeoff as the Qwen k8v4
+      # profile) is worth the doubled context.
       - "--kv-cache-memory-bytes"
-      - "6500000000"
+      - "7200000000"
       - "--max-model-len"
-      - "65536"
+      - "98304"
       - "--kv-cache-dtype"
-      - "fp8"
+      - "turboquant_k8v4"
       - "--max-num-batched-tokens"
       - "1024"
       - "--max-num-seqs"
