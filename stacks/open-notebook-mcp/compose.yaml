@@ -12,7 +12,7 @@ services:
     init: true
 
     ports:
-      - "127.0.0.1:8001:8000"
+      - "${GLASSWING_HOST_IP:?Required}:8001:8000"
 
     environment:
       OPEN_NOTEBOOK_URL: http://open_notebook:5055
@@ -22,7 +22,7 @@ services:
       MCP_PATH: /mcp
       STATELESS_HTTP: "1"
       JSON_RESPONSE: "1"
-      MCP_ALLOWED_HOSTS: 127.0.0.1:8001,localhost:8001,open-notebook-mcp:8000
+      MCP_ALLOWED_HOSTS: 127.0.0.1:8001,localhost:8001,192.168.68.62:8001,open-notebook-mcp:8000
       TZ: ${GLASSWING_TZ:?Required from Infisical}
       OTEL_SERVICE_NAME: glasswing-open-notebook-mcp
 

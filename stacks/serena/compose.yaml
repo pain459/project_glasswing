@@ -84,7 +84,7 @@ services:
       - 0.0.0.0
 
     ports:
-      - "127.0.0.1:9121:9121"
+      - "${GLASSWING_HOST_IP:?Required}:9121:9121"
       - "${GLASSWING_HOST_IP:?Required}:24282:24282"
 
     environment:
