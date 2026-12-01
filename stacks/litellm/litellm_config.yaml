@@ -101,6 +101,19 @@ model_list:
       output_cost_per_token: 0.0000013925
       cache_read_input_token_cost: 0.0000000062
 
+  # ── Devstral Small 2 24B Instruct 2512 (coding agent) ────────
+  # Mistral's agentic coding model, FP8, 256K context.
+  # Switch with: make vllm-model MODEL=devstral
+  - model_name: devstral
+    litellm_params:
+      model: openai/devstral
+      api_base: http://glasswing-vllm-devstral:8000/v1
+      api_key: vllm
+      # Same rates as primary (see qwen3.8-opencode entry).
+      input_cost_per_token: 0.0000000459
+      output_cost_per_token: 0.0000013925
+      cache_read_input_token_cost: 0.0000000062
+
 litellm_settings:
   # Drop unsupported params instead of failing
   drop_params: true

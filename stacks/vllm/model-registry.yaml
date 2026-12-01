@@ -45,3 +45,10 @@ models:
     profile: "lightweight"
     port: 3045
     description: "NVIDIA Nemotron 3 Nano 4B FP8 — lightweight hybrid Mamba, ~5.3 GB"
+
+  devstral:
+    container: glasswing-vllm-devstral
+    service: vllm-devstral
+    profile: "devstral"
+    port: 3047
+    description: "Devstral Small 2 24B AWQ 4-bit — Mistral coding agent, 64K"
