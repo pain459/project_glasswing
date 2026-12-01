@@ -7,6 +7,8 @@
 #   Qwen 3.8 : default vllm-qwen38 / --profile alt-4bit vllm-qwen38-4bit  (:3043)
 #   Qwen 3.6 : --profile failback vllm-qwen36 / --profile failback-4bit
 #              vllm-qwen36-4bit                                          (:3044)
+#   Nemotron : --profile lightweight vllm-nemotron                       (:3045)
+#   Devstral : --profile devstral vllm-devstral                          (:3047)
 # Default k8v4 = full 131072 context; 4-bit variants have the same context
 # with more KV/VRAM headroom. Both variants of a model serve ONE model ID and
 # share a port, so clients need no changes. Never run two variants together:
@@ -379,6 +381,73 @@ services:
     labels:
       com.glasswing.service: vllm
       com.glasswing.model: nemotron-nano
+
+    networks:
+      - glasswing
+
+  # ── Devstral Small 2 24B Instruct 2512 (AWQ 4-bit, coding agent) ─
+  # Mistral's agentic coding model. AWQ 4-bit (~16 GB) fits the 4090 with
+  # comfortable KV headroom. (The native FP8 build is ~24 GB weights — too
+  # large for 24.5 GB.)
+  # Switch with: make vllm-model MODEL=devstral
+  vllm-devstral:
+    extends:
+      file: ../base.yaml
+      service: base
+    image: vllm/vllm-openai:latest
+    container_name: glasswing-vllm-devstral
+    profiles: ["devstral"]
+    restart: "no"
+
+    ports:
+      - "${GLASSWING_HOST_IP:?GLASSWING_HOST_IP is required}:3047:8000"
+
+    environment:
+      OTEL_SERVICE_NAME: glasswing-vllm-devstral
+      VLLM_SERVER_DEV_MODE: "1"
+      PYTORCH_CUDA_ALLOC_CONF: "expandable_segments:True"
+
+    volumes:
+      - /mnt/storage/models:/models:ro
+
+    gpus: all
+
+    command:
+      - "--model"
+      - "/models/devstral-small-2-24b-awq"
+      - "--served-model-name"
+      - "devstral"
+      - "--tokenizer_mode"
+      - "mistral"
+      - "--enable-sleep-mode"
+      # Mistral tool-call format; required for OpenCode tool_choice=auto.
+      - "--enable-auto-tool-choice"
+      - "--tool-call-parser"
+      - "mistral"
+      # 24B AWQ 4-bit weights (~16 GB) leave ~6.5 GB for KV on the 4090.
+      # ministral3 GQA (40L, 8KV heads, 128hd) = ~80 KB/token at fp8 KV;
+      # 65536 tokens fits within budget. 256K native ctx is not feasible on 24 GB.
+      - "--kv-cache-memory-bytes"
+      - "6500000000"
+      - "--max-model-len"
+      - "65536"
+      - "--kv-cache-dtype"
+      - "fp8"
+      - "--max-num-batched-tokens"
+      - "1024"
+      - "--max-num-seqs"
+      - "1"
+
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+
+    labels:
+      com.glasswing.service: vllm
+      com.glasswing.model: devstral
 
     networks:
       - glasswing
