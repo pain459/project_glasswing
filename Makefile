@@ -23,7 +23,7 @@ GLASSWING_NETWORK_SUBNET ?= 10.89.0.0/24
 # shared network everywhere.
 export GLASSWING_NETWORK
 
-# How many stacks `make restart-all` deploys at once. Infisical and vLLM always
+# How many stacks `make restart-all` deploys at once. Infisical and NInfer always
 # start first (secrets and the inference backend); the rest are independent.
 JOBS ?= 4
 
@@ -289,15 +289,15 @@ restart-all: netcheck
 	$(MAKE) --no-print-directory network; \
 	echo "[INFO] Starting Infisical (secret source)"; \
 	$(MAKE) --no-print-directory up STACK=infisical || exit 1; \
-	echo "[INFO] Starting vLLM (inference backend)"; \
-	$(MAKE) --no-print-directory up STACK=vllm || exit 1; \
+	echo "[INFO] Starting NInfer (inference backend)"; \
+	$(MAKE) --no-print-directory up STACK=ninfer || exit 1; \
 	echo "[INFO] Starting TEI (embeddings backend)"; \
 	$(MAKE) --no-print-directory up STACK=tei || exit 1; \
 	logdir=$$(mktemp -d); \
 	echo ""; \
-	echo "[INFO] Reconciling $(words $(filter-out infisical vllm tei comfyui,$(STACKS))) stacks, $(JOBS) at a time"; \
+	echo "[INFO] Reconciling $(words $(filter-out infisical ninfer vllm tei comfyui,$(STACKS))) stacks, $(JOBS) at a time"; \
 	running=0; \
-	for stack in $(filter-out infisical vllm tei comfyui,$(STACKS)); do \
+	for stack in $(filter-out infisical ninfer vllm tei comfyui,$(STACKS)); do \
 	  echo "[INFO] Deploying $$stack"; \
 	  ( \
 	    if $(MAKE) --no-print-directory up STACK=$$stack >"$$logdir/$$stack.log" 2>&1; then \
