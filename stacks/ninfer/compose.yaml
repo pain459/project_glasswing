@@ -1,0 +1,56 @@
+name: glasswing-ninfer
+
+services:
+  ninfer:
+    extends:
+      file: ../base.yaml
+      service: hardened
+    image: ${NINFER_IMAGE:-ghcr.io/iamwavecut/ninfer-all:cuda12.9@sha256:ddbe182473de92199fed00f43f4e806e9fae84bad569e00b979ef8511eb12f54}
+    container_name: glasswing-ninfer
+    restart: unless-stopped
+    gpus: all
+    stop_grace_period: 30s
+    ports:
+      - "${NINFER_BIND_IP:-${GLASSWING_HOST_IP}}:${NINFER_PORT:-18080}:8080"
+    volumes:
+      - ${NINFER_MODEL_DIR:-/mnt/storage/ninfer/models}:/models:ro
+      - ./config:/config:ro
+      - /srv/glasswing/ninfer/cache:/cache
+    ulimits:
+      memlock: -1
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      HF_HOME: /cache/huggingface
+      NINFER_API_KEY: ${NINFER_API_KEY:?NINFER_API_KEY is required}
+      NINFER_PRIMARY_MODEL: ${NINFER_PRIMARY_MODEL:-qwen3.8-27b}
+      NINFER_BACKUP_MODEL: ${NINFER_BACKUP_MODEL:-qwen3.6-27b}
+    command:
+      - serve
+      - --config
+      - /config/ninfer.ini
+      - --models-preset
+      - /config/models.ini
+      - --api-key
+      - ${NINFER_API_KEY}
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -fsS
+        - http://127.0.0.1:8080/health
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    labels:
+      com.glasswing.service: ninfer
+      com.glasswing.inference-engine: ninfer
+      com.glasswing.user-facing-models: "2"
+    networks:
+      - glasswing
+
+networks:
+  glasswing:
+    external: true
+    name: ${GLASSWING_NETWORK:-glasswing}

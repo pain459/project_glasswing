@@ -96,12 +96,12 @@
         description: LLM Gateway — Cost & Token Tracking for OpenCode
         container: glasswing-litellm
         siteMonitor: http://192.168.68.62:3035/health/liveliness
-    - vLLM:
+    - NInfer:
         icon: mdi-robot
-        href: http://192.168.68.62:3043
-        description: RTX 4090 · LLM Inference (Qwen 3.8 27B)
-        container: glasswing-vllm-qwen38
-        siteMonitor: http://192.168.68.62:3043/health
+        href: http://192.168.68.62:18080
+        description: RTX 4090 · Native LLM Inference (Qwen 3.8 + Qwen 3.6)
+        container: glasswing-ninfer
+        siteMonitor: http://192.168.68.62:18080/health
     - TEI:
         icon: mdi-text-box-search
         href: http://192.168.68.62:3046
