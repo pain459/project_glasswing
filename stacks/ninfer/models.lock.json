@@ -1,0 +1,53 @@
+{
+  "runtime": {
+    "name": "ninfer-all",
+    "version": "2026-12-02.2",
+    "upstream_commit": "6a5a4feb122c05b9b5a110ab67bb88d744c48240",
+    "image": "ghcr.io/iamwavecut/ninfer-all:cuda12.9",
+    "image_digest": "sha256:ddbe182473de92199fed00f43f4e806e9fae84bad569e00b979ef8511eb12f54",
+    "cuda_architecture": "sm_89",
+    "automatic_update": false
+  },
+  "models": [
+    {
+      "role": "primary",
+      "model_id": "qwen3.8-27b",
+      "name": "Qwen3.8-27B",
+      "artifact_repository": "neroued/Qwen3.8-27B-NInfer",
+      "artifact_revision": "337b691c109e60d67dc6213902d19d27d10acff9",
+      "artifact_filename": "qwen3_8_27b.ninfer",
+      "artifact_format": "ninfer-v3",
+      "artifact_bytes": 20437521664,
+      "artifact_sha256": "81f924d440c27261d820c19a9f8d45794c5aee410f8a68bd358133fa8c0375da",
+      "base_model_repository": "Qwen/Qwen3.8-27B",
+      "base_model_revision": "1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
+      "total_parameters": 27781427952,
+      "active_parameters": 27781427952,
+      "quantization": "groupwise-int",
+      "license": "Apache-2.0",
+      "mtp": true,
+      "dflash2": true,
+      "local_path": "/mnt/storage/ninfer/models/qwen3.8-27b/qwen3_8_27b.ninfer"
+    },
+    {
+      "role": "backup",
+      "model_id": "qwen3.6-27b",
+      "name": "Qwen3.6-27B",
+      "artifact_repository": "neroued/Qwen3.6-27B-NInfer",
+      "artifact_revision": "faf4e6290e0c9d5fb5d896b186d063e26f7a79b0",
+      "artifact_filename": "qwen3_6_27b.ninfer",
+      "artifact_format": "ninfer-v3",
+      "artifact_bytes": 17495538688,
+      "artifact_sha256": "9b610a7d051e7c4dbf89adb604bd269d248b643c8f6c7ef75bdb871af92c6f6b",
+      "base_model_repository": "Qwen/Qwen3.6-27B",
+      "base_model_revision": "6a9e13bd6fc8f0983b9b99948120bc37f49c13e9",
+      "total_parameters": 27781427952,
+      "active_parameters": 27781427952,
+      "quantization": "groupwise-int",
+      "license": "Apache-2.0",
+      "mtp": true,
+      "dflash2": false,
+      "local_path": "/mnt/storage/ninfer/models/qwen3.6-27b/qwen3_6_27b.ninfer"
+    }
+  ]
+}
