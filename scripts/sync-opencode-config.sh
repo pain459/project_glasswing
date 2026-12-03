@@ -40,7 +40,12 @@ source = Path(sys.argv[1])
 dest = Path(sys.argv[2])
 dry_run = sys.argv[3] == "1"
 
-PLACEHOLDER = "REPLACE_WITH_NINFER_API_KEY"
+# Per-provider placeholders so the restore script can substitute the right key.
+PLACEHOLDERS = {
+    "ninfer": "REPLACE_WITH_NINFER_API_KEY",
+    "litellm": "REPLACE_WITH_LITELLM_MASTER_KEY",
+}
+DEFAULT_PLACEHOLDER = "REPLACE_WITH_API_KEY"
 SECRET_KEY = re.compile(
     r"^(api[_-]?key|authorization|password|secret|token|access[_-]?token|"
     r"refresh[_-]?token|client[_-]?secret)$",
@@ -58,13 +63,22 @@ with source.open(encoding="utf-8") as fh:
 redacted = []
 
 
+def _placeholder_for(path):
+    """Pick the right placeholder based on the provider segment in the path."""
+    for provider, ph in PLACEHOLDERS.items():
+        if f".{provider}." in f".{path}." or path.startswith(f"{provider}."):
+            return ph
+    return DEFAULT_PLACEHOLDER
+
+
 def clean(value, path=""):
     if isinstance(value, dict):
         out = {}
         for key, item in value.items():
             child = f"{path}.{key}" if path else str(key)
             if SECRET_KEY.match(str(key)) and isinstance(item, str):
-                out[key] = PLACEHOLDER
+                ph = _placeholder_for(child)
+                out[key] = ph
                 redacted.append(child)
             else:
                 out[key] = clean(item, child)
@@ -81,7 +95,10 @@ cleaned = clean(data)
 text = json.dumps(cleaned, indent=2, ensure_ascii=False) + "\n"
 
 # Final safety net: the placeholder itself matches the sk- pattern, so strip it.
-probe = text.replace(PLACEHOLDER, "")
+probe = text
+for ph in PLACEHOLDERS.values():
+    probe = probe.replace(ph, "")
+probe = probe.replace(DEFAULT_PLACEHOLDER, "")
 if SECRET_VALUE.search(probe):
     raise SystemExit("ERROR: redaction failed; refusing to write a secret into the repo.")
 

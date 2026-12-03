@@ -200,17 +200,24 @@ class MCPStackTests(unittest.TestCase):
         self.assertIn("host-installed OpenCode", readme)
 
         example = json.loads((REPO / "config" / "opencode" / "opencode.example.json").read_text())
-        self.assertEqual(example["model"], "ninfer/qwen3.8-27b")
+        self.assertEqual(example["model"], "litellm/qwen3.8-27b")
         self.assertEqual(
             example["providers"]["ninfer"]["settings"]["baseURL"],
             "http://192.168.68.62:18080/v1",
         )
         self.assertEqual(
+            example["providers"]["litellm"]["settings"]["baseURL"],
+            "http://192.168.68.62:3035/v1",
+        )
+        self.assertEqual(
             example["providers"]["ninfer"]["package"],
             "@opencode/ai/providers/openai-compatible",
         )
+        self.assertEqual(
+            example["providers"]["litellm"]["package"],
+            "@opencode/ai/providers/openai-compatible",
+        )
         self.assertNotIn("ollama", example["providers"])
-        self.assertNotIn("litellm", example["providers"])
         mcp_urls = {name: value["url"] for name, value in example["mcp"].items()}
         self.assertIn("open-notebook", mcp_urls)
         self.assertIn("serena", mcp_urls)
