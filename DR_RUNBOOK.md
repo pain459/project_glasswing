@@ -396,11 +396,11 @@ cd /home/ravik/src_git/project_glasswing
 
 make docker-pool     # only if /etc/docker/daemon.json was not restored
 make network         # shared 'glasswing' bridge with its explicit subnet
-make restart-all     # Infisical, vLLM, TEI, then the other stacks JOBS at a time
+make restart-all     # Infisical, NInfer, TEI, then the other stacks JOBS at a time
 ```
 
 `make restart-all` encodes the only ordering that matters: Infisical first
-(every other stack needs its secrets), vLLM and TEI second (the inference and
+(every other stack needs its secrets), NInfer and TEI second (the inference and
 embeddings backends), everything else in parallel. `scripts/verify-stacks.sh`
 is the slow alternative — one stack at a time with a health check after each.
 

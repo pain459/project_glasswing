@@ -200,11 +200,11 @@ make restart-all
 | `make certificates` | Create the local CA, Infisical and Portainer certificates |
 | `make certificates-check` | Verify the certificates cover the host IP and are current |
 | `make access-check` | Fail if `ACCESS.md` is out of date |
-| `make restart-all [JOBS=n]` | Redeploy every stack; Infisical, vLLM, and TEI first, then n at a time |
+| `make restart-all [JOBS=n]` | Redeploy every stack; Infisical, NInfer, and TEI first, then n at a time |
 
 `make restart-all` uses `docker compose up`, not `docker restart`. Changed environment variables are applied, not ignored.
 
-It starts Infisical first (every other stack needs its secrets), then vLLM and TEI
+It starts Infisical first (every other stack needs its secrets), then NInfer and TEI
 (the inference and embeddings backends), then deploys the rest
 `JOBS` at a time (default 4) with per-stack logs. A failing stack prints its log
 and makes the target exit non-zero without stopping the other deploys.
@@ -270,7 +270,7 @@ through `extends`. See [Compose conventions](MAINTENANCE.md#compose-conventions)
 
 The host-installed OpenCode binary is `/home/ravik/.opencode/bin/opencode`; there is
 no OpenCode container or web UI. Its global configuration at
-`/home/ravik/.config/opencode/opencode.json` selects `litellm/qwen3.8-opencode`
+`/home/ravik/.config/opencode/opencode.json` selects `ninfer/qwen3.8-27b`
 and connects to several remote MCP servers on loopback. The non-secret,
 restorable reference is `config/opencode/opencode.example.json`. Use
 `./scripts/sync-opencode-config.sh` to refresh that snapshot and
@@ -290,19 +290,21 @@ Serena's active project is set from the single mount line in
 `stacks/serena/repos.env` (gitignored). Change that line to switch repos, then
 redeploy with `make up STACK=serena`. Run `make mcp-preflight` after changing
 any MCP stack and `make ai-preflight` after changing the native OpenCode or
-vLLM configuration.
+NInfer configuration.
 
-vLLM and host OpenCode share one inference baseline: 131k context, 32k
-generation, temperature 0.3, thinking disabled, and a `turboquant_k8v4` KV cache
-(FP8 keys, 4-bit values). The 3.7 GB KV budget is what keeps the whole model on
-the 4090 at the full 131k context; a partial offload roughly halves throughput,
-so the preflight fails rather than warns when residency drops. Embeddings run on
-TEI (`stacks/tei/`), so they never compete with the coding model for VRAM.
+NInfer and host OpenCode share one inference baseline: 128k context, 8k
+generation, temperature 0.3, thinking disabled, and an `rk4v4` KV cache
+(4-bit keys and values). The KV headroom is set to zero and device snapshot
+slots to one, which keeps the whole model on the 4090 at the full 128k
+context; the preflight fails rather than warns when residency drops. Embeddings
+run on TEI (`stacks/tei/`), so they never compete with the coding model for
+VRAM.
 
-`qwen3.8-opencode` is the primary model and `qwen3.6` is the failback, both on the
-same budget. `make ai-preflight` validates the container settings, the effective
-host OpenCode model configuration, GPU residency, embedding co-residency, VRAM
-headroom, and a real standalone prompt.
+`qwen3.8-27b` is the primary model and `qwen3.6-27b` is the failback, both on
+the same budget. Model switching is native to NInfer (suspend/resume, no
+container restart). `make ai-preflight` validates the container settings, the
+effective host OpenCode model configuration, GPU residency, embedding
+co-residency, VRAM headroom, and a real standalone prompt.
 
 ## Release pipeline (Forgejo)
 

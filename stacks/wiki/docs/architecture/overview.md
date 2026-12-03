@@ -101,7 +101,7 @@ Infisical (hosted)
 ### AI Pipeline
 
 ```
-vLLM (RTX 4090)
+NInfer (RTX 4090)
     │
     ├── Flowise (agent workflows)
     │

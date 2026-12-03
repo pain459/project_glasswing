@@ -1067,7 +1067,7 @@ docker system prune -a
 ### Full platform restart
 
 ```bash
-make restart-all          # Infisical, vLLM, TEI, then the rest JOBS at a time
+make restart-all          # Infisical, NInfer, TEI, then the rest JOBS at a time
 make doctor               # confirm nothing came back unhealthy
 ```
 

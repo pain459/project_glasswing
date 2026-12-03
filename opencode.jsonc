@@ -11,14 +11,14 @@
         "qwen3.8-27b": {
           "name": "Qwen - Performance",
           "limit": {
-            "context": 131072,
+            "context": 128000,
             "output": 8192
           }
         },
         "qwen3.6-27b": {
           "name": "Qwen - Backup",
           "limit": {
-            "context": 131072,
+            "context": 128000,
             "output": 8192
           }
         }

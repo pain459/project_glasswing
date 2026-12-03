@@ -40,7 +40,7 @@ source = Path(sys.argv[1])
 dest = Path(sys.argv[2])
 dry_run = sys.argv[3] == "1"
 
-PLACEHOLDER = "sk-litellm-glasswing-REPLACE_WITH_LITELLM_MASTER_KEY"
+PLACEHOLDER = "REPLACE_WITH_NINFER_API_KEY"
 SECRET_KEY = re.compile(
     r"^(api[_-]?key|authorization|password|secret|token|access[_-]?token|"
     r"refresh[_-]?token|client[_-]?secret)$",

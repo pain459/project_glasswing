@@ -426,7 +426,7 @@ cd glasswing-9c021aa-20261105-1
 The deploy script:
 1. Verifies image tarball checksum against the SHA256 hash
 2. Loads all Docker images into the local daemon via `docker load`
-3. Deploys all stacks using patched compose files (Infisical first, then vLLM + TEI, then the rest)
+3. Deploys all stacks using patched compose files (Infisical first, then NInfer + TEI, then the rest)
 4. Runs health checks on all containers
 
 ### Release Management
@@ -488,7 +488,7 @@ for scope and risks.
   starts.
 - **The Restic repository is on the same machine.** A full loss needs the
   off-host copy that is still not configured.
-- **Model downloads are not backed up.** vLLM/TEI models (about 36 GB total)
+- **Model downloads are not backed up.** NInfer/TEI models (about 36 GB total)
   must be re-downloaded from HuggingFace.
 - **The host IP is baked into `ACCESS.md`, Homepage config, and the certificates.**
   Changing it means `./scripts/04-certificates.sh --force`, `make access`, and a review of
