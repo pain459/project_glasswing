@@ -2,7 +2,7 @@
   "$schema": "https://opencode.ai/config.json",
   "providers": {
     "ninfer": {
-      "name": "Pathfinder NInfer",
+      "name": "Pathfinder NInfer (direct)",
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": {
         "baseURL": "http://192.168.68.62:18080/v1"
@@ -23,7 +23,30 @@
           }
         }
       }
+    },
+    "litellm": {
+      "name": "Pathfinder LiteLLM (NInfer, tracked)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://192.168.68.62:3035/v1"
+      },
+      "models": {
+        "qwen3.8-27b": {
+          "name": "Qwen - Performance (tracked)",
+          "limit": {
+            "context": 128000,
+            "output": 8192
+          }
+        },
+        "qwen3.6-27b": {
+          "name": "Qwen - Backup (tracked)",
+          "limit": {
+            "context": 128000,
+            "output": 8192
+          }
+        }
+      }
     }
   },
-  "model": "ninfer/qwen3.8-27b"
+  "model": "litellm/qwen3.8-27b"
 }
