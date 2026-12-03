@@ -119,7 +119,7 @@
     - Open WebUI:
         icon: mdi-message-text-outline
         href: http://192.168.68.62:3041
-        description: OpenUI Chat — vLLM models
+        description: OpenUI Chat — NInfer models
         container: glasswing-open-webui
         siteMonitor: http://192.168.68.62:3041/health
 

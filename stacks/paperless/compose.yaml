@@ -100,7 +100,7 @@ services:
       PAPERLESS_ADMIN_PASSWORD: ${PAPERLESS_ADMIN_PASSWORD:?Required}
 
       # AI (native Paperless-ngx 3.3+) — Ollama was deprecated; disabled until
-      # re-pointed at vLLM (LLM) and TEI (embeddings).
+      # re-pointed at NInfer (LLM) and TEI (embeddings).
       PAPERLESS_AI_ENABLED: "false"
 
       # OTEL integration

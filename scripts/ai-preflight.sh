@@ -27,8 +27,6 @@ set -Eeuo pipefail
 case "${1:-}" in
   ""|--all|--opencode) SCOPE="opencode" ;;
   --ninfer)            SCOPE="ninfer" ;;
-  --vllm)              SCOPE="ninfer" ;;  # backward compat
-  --ollama)            SCOPE="ninfer" ;;  # backward compat
   -h|--help)
     printf 'usage: %s [--ninfer|--opencode|--all]\n' "$0"
     exit 0

@@ -15,7 +15,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 # Stack list comes from the Makefile, so a newly added stack is never missed.
 # Infisical must be healthy first (every other stack fetches secrets from it),
-# then vLLM + TEI (the inference backends), then the rest in a stable order.
+# then NInfer + TEI (the inference backends), then the rest in a stable order.
 DISCOVERED=$(make --no-print-directory list-stacks)
 [[ -n "$DISCOVERED" ]] || {
   echo "No stacks found under stacks/*/compose.yaml" >&2
