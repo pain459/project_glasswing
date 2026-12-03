@@ -97,7 +97,7 @@ The UUIDs are hardcoded at the top of that script:
 
 | Mount | UUID | Contents |
 | --- | --- | --- |
-| `/mnt/storage` | `83259698-d2a6-45e7-b503-7f106b746b39` | vLLM/TEI models, ComfyUI models, experiments |
+| `/mnt/storage` | `83259698-d2a6-45e7-b503-7f106b746b39` | NInfer/TEI models, experiments |
 | `/mnt/cold` | `9070ff10-5016-4b6f-a148-b5ed1ad61ae6` | media, books, Restic repository |
 
 If you are rebuilding with *different* disks, edit both the UUID **and** the

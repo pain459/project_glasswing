@@ -1,7 +1,7 @@
 # TEI — Text Embeddings Inference
 
 CPU-based embedding server replacing Ollama for all embedding workloads.
-Zero GPU contention — runs alongside vLLM and ComfyUI without competing for VRAM.
+Zero GPU contention — runs alongside NInfer without competing for VRAM.
 
 ## Model
 

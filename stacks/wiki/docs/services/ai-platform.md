@@ -18,8 +18,8 @@ Local AI inference, agent workflows, observability, and RAG — all running on t
 NInfer serves OpenAI-compatible chat completions on the RTX 4090. The primary
 model is `qwen3.8-27b` (27B, 128k context, DFlash2 speculation); `qwen3.6-27b`
 is the failback on the same router. NInfer's native router suspends and resumes
-models in place (no container restarts), and the GPU is shared with ComfyUI —
-the two are arbitrated by `scripts/gpu-mode.sh`.
+models in place (no container restarts). NInfer is the sole GPU workload on the
+RTX 4090; `scripts/gpu-mode.sh status` reports GPU and NInfer state.
 
 ```
 Client (Flowise, AnythingLLM, LiteLLM/OpenCode)
