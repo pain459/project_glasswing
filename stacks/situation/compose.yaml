@@ -25,8 +25,9 @@ services:
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:?Required from Infisical}
 
       # Local inference (required)
-      VLLM_URL: ${VLLM_URL:-http://glasswing-vllm-qwen38:8000}
-      VLLM_MODEL: ${VLLM_MODEL:-qwen3.8-opencode}
+      NINFER_URL: ${NINFER_URL:-http://glasswing-ninfer:8080}
+      NINFER_MODEL: ${NINFER_MODEL:-qwen3.8-27b}
+      NINFER_API_KEY: ${NINFER_API_KEY:?Required from Infisical}
 
       # Data sources (optional — brief degrades gracefully if unreachable)
       KUMA_URL: ${KUMA_URL:-http://glasswing-uptime-kuma:3001}
@@ -85,8 +86,9 @@ services:
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:?Required from Infisical}
 
       # Local inference (required)
-      VLLM_URL: ${VLLM_URL:-http://glasswing-vllm-qwen38:8000}
-      VLLM_MODEL: ${VLLM_MODEL:-qwen3.8-opencode}
+      NINFER_URL: ${NINFER_URL:-http://glasswing-ninfer:8080}
+      NINFER_MODEL: ${NINFER_MODEL:-qwen3.8-27b}
+      NINFER_API_KEY: ${NINFER_API_KEY:?Required from Infisical}
 
       # Data sources (optional — brief degrades gracefully if unreachable)
       KUMA_URL: ${KUMA_URL:-http://glasswing-uptime-kuma:3001}

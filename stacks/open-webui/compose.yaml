@@ -14,9 +14,9 @@ services:
 
     environment:
       OTEL_SERVICE_NAME: glasswing-open-webui
-      # Open WebUI supports OpenAI-compatible endpoints. Point it at vLLM.
-      OPENAI_API_BASE_URL: http://glasswing-vllm-qwen38:8000/v1
-      OPENAI_API_KEY: vllm
+      # Open WebUI supports OpenAI-compatible endpoints. Point it at NInfer.
+      OPENAI_API_BASE_URL: http://glasswing-ninfer:8080/v1
+      OPENAI_API_KEY: ${NINFER_API_KEY:?Required from Infisical}
       WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:?Required from Infisical}
 
     volumes:

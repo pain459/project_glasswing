@@ -6,19 +6,19 @@ the self-built path (pinned base + pinned ComfyUI tag + non-root user).
 ## Quick Start
 
 Just open the app: **http://192.168.68.62:3042**. The always-on gate
-(`stacks/comfyui-gate`) sleeps vLLM, starts ComfyUI, and proxies the UI. First
+(`stacks/comfyui-gate`) stops NInfer, starts ComfyUI, and proxies the UI. First
 load takes ~10–20s; that is expected.
 
-When you switch back to coding, an OpenCode request evicts ComfyUI and wakes
-vLLM automatically. No manual command is needed in either direction.
+When you switch back to coding, `scripts/gpu-mode.sh ninfer` evicts ComfyUI and
+restarts NInfer, which resumes its models natively on the next request.
 
 ```bash
 # Check who owns the GPU
 make gpu-status
 
 # Optional explicit switches
-make gpu-comfyui   # sleep vLLM, start ComfyUI
-make gpu-vllm      # evict ComfyUI, wake the default vLLM model
+make gpu-comfyui   # stop NInfer, start ComfyUI
+make gpu-ninfer    # evict ComfyUI, wake NInfer
 ```
 
 ## Access
@@ -32,15 +32,14 @@ ComfyUI no longer publishes a host port. `stacks/comfyui-gate` owns :3042.
 
 ## GPU Arbitration
 
-ComfyUI and the vLLM models share the RTX 4090 (24 GB). They cannot both hold
+ComfyUI and NInfer share the RTX 4090 (24 GB). They cannot both hold
 VRAM at once. An idle ComfyUI uses no GPU compute, but a generation loads a
 checkpoint, so the handoff happens before a prompt is submitted.
 
 | Trigger | Action |
 |---|---|
-| Open `http://192.168.68.62:3042` or `POST /prompt` | Gate sleeps vLLM → starts ComfyUI → waits healthy |
-| OpenCode coding request via `.opencode/plugins/vllm-autoswitch.ts` | `switch-model.sh` stops ComfyUI → wakes vLLM |
-| `make gpu-vllm` | Same, explicit |
+| Open `http://192.168.68.62:3042` or `POST /prompt` | Gate stops NInfer → starts ComfyUI → waits healthy |
+| `make gpu-ninfer` | `gpu-mode.sh` stops ComfyUI → restarts NInfer (models resume natively) |
 | `make gpu-status` | Show who owns the GPU |
 
 **Queue guard:** eviction refuses to stop ComfyUI while `/queue` reports prompts

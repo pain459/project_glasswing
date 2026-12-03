@@ -18,6 +18,8 @@ services:
       DATABASE_URL: postgresql://litellm:litellm@glasswing-postgres:5432/litellm
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?Required from Infisical}
       LITELLM_SALT_KEY: ${LITELLM_SALT_KEY:?Required from Infisical}
+      # NInfer API key — expanded into litellm_config.yaml (${NINFER_API_KEY})
+      NINFER_API_KEY: ${NINFER_API_KEY:?Required from Infisical}
 
     volumes:
       - litellm_data:/data

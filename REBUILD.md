@@ -298,10 +298,10 @@ make network
 make restart-all JOBS=4
 ```
 
-`restart-all` deploys Infisical first, then vLLM and TEI, then the remaining
-stacks four at a time with per-stack logs. The first vLLM start loads
-`qwen3.8-27b-int4` (about 18 GB) from `/mnt/storage/models/`, so allow
-time and disk on `/mnt/storage`; `make up STACK=vllm` reports progress.
+`restart-all` deploys Infisical first, then NInfer and TEI, then the remaining
+stacks four at a time with per-stack logs. The first NInfer start loads
+`qwen3.8-27b` (about 20 GB) from `/mnt/storage/models/`, so allow
+time and disk on `/mnt/storage`; `make up STACK=ninfer` reports progress.
 
 Then generate and verify the access map and preflight the host:
 
@@ -345,7 +345,7 @@ make doctor              # pool, shared network, ports, hardcoded IPs, restart l
 make certificates-check  # TLS covers the host IP and is current
 make access-check        # ACCESS.md matches the compose files
 make secrets-check       # Infisical auth + injection
-make ai-preflight        # GPU, vLLM health, TEI health, OpenCode path
+make ai-preflight        # GPU, NInfer health, OpenCode path
 make mcp-preflight       # initialize and list tools on all three MCP servers
 make status              # every glasswing-* container Up
 ```

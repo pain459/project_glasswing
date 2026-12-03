@@ -1,6 +1,6 @@
 # LiteLLM Proxy Configuration — Glasswing
 #
-# Purpose: Route OpenCode's vLLM models through LiteLLM for unified
+# Purpose: Route OpenCode's NInfer models through LiteLLM for unified
 # cost and token tracking. Spend logs are stored in the shared Postgres
 # database (litellm DB) and viewable in the Admin UI at /ui.
 #
@@ -19,9 +19,10 @@
 #   Rates:                cached ₹0.59/MTok, input ₹4.36/MTok, output ₹132.16/MTok
 #                       at ₹94.91/USD. USD is display-only; ₹ is the primary basis.
 #
-# Inference backend: vLLM (replaces Ollama).
-#   Primary:  glasswing-vllm-qwen38:8000  (port 3043)
-#   Failback: glasswing-vllm-qwen36:8000  (port 3044)
+# Inference backend: NInfer (replaces vLLM, 2026-12-02).
+#   Primary:  glasswing-ninfer:8080  (LAN port 18080)
+#   Failback: same router — NInfer's native router suspends/resumes models
+#             in place (models-switch-seconds=30); no second container.
 # Embeddings: TEI (glasswing-tei:80, port 3046) — not routed through LiteLLM.
 
 # To add a new model, append to model_list. The model_name is what
@@ -29,15 +30,13 @@
 
 model_list:
   # ── Primary coding model ─────────────────────────────────────
-  # Qwen 3.8 27B served by vLLM with:
-  #   --kv-cache-memory-bytes 3700000000, --kv-cache-dtype turboquant_k8v4,
-  #   --max-model-len 131072, --max-num-batched-tokens 1024, --max-num-seqs 1
-  # See stacks/vllm/README.md.
-  - model_name: qwen3.8-opencode
+  # Qwen 3.8 27B served by NInfer (DFlash2 speculation, rk4v4 KV,
+  # 128K context, no-thinking). See stacks/ninfer/config/models.ini.
+  - model_name: qwen3.8-27b
     litellm_params:
-      model: openai/qwen3.8-opencode
-      api_base: http://glasswing-vllm-qwen38:8000/v1
-      api_key: vllm
+      model: openai/qwen3.8-27b
+      api_base: http://glasswing-ninfer:8080/v1
+      api_key: os.environ/NINFER_API_KEY
       # Electricity-based pricing, 2026-11-15 wall-meter calibration (₹9/kWh).
       # Wall draw 19.075 kWh = ₹171.68 over 163 h (Nov 9-15).
       # Equipment 41W + server idle 24W → cached tokens.
@@ -48,68 +47,15 @@ model_list:
       cache_read_input_token_cost: 0.0000000062
 
   # ── Failback coding model ────────────────────────────────────
-  # Qwen 3.6 27B served by vLLM with the same 131K k8v4 KV profile as primary
-  # (--kv-cache-memory-bytes 3700000000, --max-model-len 131072).
-  # Switch with: make vllm-model MODEL=qwen3.6
-  # 4-bit variant: make vllm-model MODEL=qwen3.6-4bit
-  - model_name: qwen3.6
+  # Qwen 3.6 27B served by the same NInfer router (MTP speculation).
+  # The router suspends the primary and resumes this model in place;
+  # no container switch is involved.
+  - model_name: qwen3.6-27b
     litellm_params:
-      model: openai/qwen3.6
-      api_base: http://glasswing-vllm-qwen36:8000/v1
-      api_key: vllm
-      # Same rates as primary (see qwen3.8-opencode entry).
-      input_cost_per_token: 0.0000000459
-      output_cost_per_token: 0.0000013925
-      cache_read_input_token_cost: 0.0000000062
-
-  # ── 4-bit KV profiles, exposed as first-class model names ─────
-  # Each variant serves the SAME upstream model ID on the SAME port as its
-  # k8v4 sibling; only --kv-cache-dtype differs (turboquant_4bit_nc, larger
-  # KV/context, higher PPL). A distinct model_name lets OpenCode list and
-  # select the profile; the autoswitch plugin then switches the container.
-  # See stacks/vllm/README.md "KV profiles".
-  - model_name: qwen3.8-4bit
-    litellm_params:
-      model: openai/qwen3.8-opencode
-      api_base: http://glasswing-vllm-qwen38:8000/v1
-      api_key: vllm
-      # Same rates as primary.
-      input_cost_per_token: 0.0000000459
-      output_cost_per_token: 0.0000013925
-      cache_read_input_token_cost: 0.0000000062
-
-  - model_name: qwen3.6-4bit
-    litellm_params:
-      model: openai/qwen3.6
-      api_base: http://glasswing-vllm-qwen36:8000/v1
-      api_key: vllm
-      # Same rates as primary.
-      input_cost_per_token: 0.0000000459
-      output_cost_per_token: 0.0000013925
-      cache_read_input_token_cost: 0.0000000062
-
-  # ── NVIDIA Nemotron 3 Nano 4B FP8 (lightweight) ───────────────
-  # Hybrid Transformer-Mamba, thinking budget, vLLM-native.
-  # Switch with: make vllm-model MODEL=nemotron-nano
-  - model_name: nemotron-nano
-    litellm_params:
-      model: openai/nemotron-nano
-      api_base: http://glasswing-vllm-nemotron:8000/v1
-      api_key: vllm
-      # Same rates as primary (see qwen3.8-opencode entry).
-      input_cost_per_token: 0.0000000459
-      output_cost_per_token: 0.0000013925
-      cache_read_input_token_cost: 0.0000000062
-
-  # ── Devstral Small 2 24B Instruct 2512 (coding agent) ────────
-  # Mistral's agentic coding model, FP8, 256K context.
-  # Switch with: make vllm-model MODEL=devstral
-  - model_name: devstral
-    litellm_params:
-      model: openai/devstral
-      api_base: http://glasswing-vllm-devstral:8000/v1
-      api_key: vllm
-      # Same rates as primary (see qwen3.8-opencode entry).
+      model: openai/qwen3.6-27b
+      api_base: http://glasswing-ninfer:8080/v1
+      api_key: os.environ/NINFER_API_KEY
+      # Same rates as primary (see qwen3.8-27b entry).
       input_cost_per_token: 0.0000000459
       output_cost_per_token: 0.0000013925
       cache_read_input_token_cost: 0.0000000062
@@ -118,14 +64,13 @@ litellm_settings:
   # Drop unsupported params instead of failing
   drop_params: true
   request_timeout: 300
-  # A vLLM model switch is a graceful stop + cold start on one GPU. Measured
-  # on this host: ~40 s when the weights are in the page cache (18:35:37 start
-  # -> 18:36:17 "Application startup complete"), ~100-105 s on a true cold
-  # start. LiteLLM 1.108.1 caps exponential backoff at MAX_RETRY_DELAY = 8 s,
-  # so the retry window is roughly num_retries * 8 s. With the old default
-  # (2 retries) LiteLLM gave up in ~2 s and returned 500 to OpenCode, which
-  # ended the session. 16 retries at the 8 s floor below give ~128-140 s of
-  # coverage, enough for a full cold start plus margin.
+  # A NInfer model switch is a native suspend + resume on one GPU
+  # (models-switch-seconds=30, models-hold-seconds=60). Measured on this
+  # host: ~30-60 s between the first request for a suspended model and a
+  # complete response. LiteLLM 1.108.1 caps exponential backoff at
+  # MAX_RETRY_DELAY = 8 s, so the retry window is roughly num_retries * 8 s.
+  # 16 retries at the 8 s floor give ~128-140 s of coverage, enough for a
+  # full model switch plus margin.
   num_retries: 16
 
 router_settings:

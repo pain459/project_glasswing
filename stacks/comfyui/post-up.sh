@@ -67,4 +67,4 @@ PY
 
 echo ""
 echo "[comfyui:post-up] ComfyUI is ready via the gate at http://${HOST_IP}:3042"
-echo "[comfyui:post-up] Switch back to vLLM with: make gpu-vllm"
+echo "[comfyui:post-up] Switch back to NInfer with: make gpu-ninfer"

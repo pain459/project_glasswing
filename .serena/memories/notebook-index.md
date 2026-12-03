@@ -21,11 +21,11 @@
 # - Code Map - glasswing-power - GPU Power Exporter (Rust Sidecar) (note:uv8hjy3w5nlkt107orvi)
 # - Ref - glasswing-power - Grafana Dashboard Design and Cost Formulas (note:tcrax7vtjjjewnc2utkp)
 # - Decision - glasswing-power - GPU Sidecar Architecture (note:vv5oxa9p0ulajq15ypi0)
-# vLLM / GPU arbitration (2026-11-30, main 7f3b0f9):
-# - Code Map - project_glasswing - vLLM Model Switching and GPU Arbitration (note:uxtber3unksrd971a7zf)
-# - Decision - project_glasswing - vLLM Exactly One Running Model From OpenCode Preference (note:b2cxtjgiyjiis7huj9sk)
-# - Gotcha - project_glasswing - gpu-vllm leaves non-default vLLM model awake (note:iqbcx2qirjgngy3uv6p2)
-# - Ref - project_glasswing - vLLM Sleep Mode VRAM and RAM Footprint (note:q2e0xdfisbgqif5rx3rs)
+# NInfer / GPU arbitration (2026-12-02, main 300c674; supersedes the vLLM notes above):
+# - Code Map - project_glasswing - NInfer Model Switching and GPU Arbitration (note:uxtber3unksrd971a7zf)
+# - Decision - project_glasswing - NInfer Native Model Suspend/Resume Replaces vLLM One-Model Invariant (note:b2cxtjgiyjiis7huj9sk)
+# - Gotcha - project_glasswing - NInfer Suspended Models Still Hold VRAM (note:iqbcx2qirjgngy3uv6p2)
+# - Ref - project_glasswing - NInfer VRAM and RAM Footprint (note:q2e0xdfisbgqif5rx3rs)
 # Infra:
 # - Code Map - project_glasswing - AI & MCP Infrastructure (note:kt8xikmgdvzaa6vmjb5q)
 # - Runbook - project_glasswing - Switch Serena Active Project (note:vy6enywq6eprzafiea5u)

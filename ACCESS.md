@@ -49,11 +49,7 @@ Host IP: `192.168.68.62` (from `GLASSWING_HOST_IP`, else `stacks/infisical/.env`
 | `parlour` | `parlour` | http://192.168.68.62:3040 | 3000/tcp | glasswing | LAN |
 | `open-webui` | `open-webui` | http://192.168.68.62:3041 | 8080/tcp | glasswing | LAN |
 | `comfyui-gate` | `comfyui-gate` | http://192.168.68.62:3042 | 80/tcp | glasswing | LAN |
-| `vllm` | `vllm-qwen38` | http://192.168.68.62:3043 | 8000/tcp | glasswing | LAN |
-| `vllm` | `vllm-qwen38-4bit` | http://192.168.68.62:3043 | 8000/tcp | default | LAN |
-| `vllm` | `vllm-qwen36` | http://192.168.68.62:3044 | 8000/tcp | glasswing | LAN |
-| `vllm` | `vllm-qwen36-4bit` | http://192.168.68.62:3044 | 8000/tcp | default | LAN |
-| `vllm` | `vllm-nemotron` | http://192.168.68.62:3045 | 8000/tcp | glasswing | LAN |
+| `ninfer` | `ninfer` | http://192.168.68.62:18080 | 8080/tcp | glasswing | LAN |
 | `tei` | `tei` | http://192.168.68.62:3046 | 80/tcp | glasswing | LAN |
 | `steel` | `steel` | http://192.168.68.62:3100 | 3000/tcp | glasswing | LAN |
 | `otel-collector` | `otel-collector` | http://192.168.68.62:4318 | 4318/tcp | glasswing | LAN |

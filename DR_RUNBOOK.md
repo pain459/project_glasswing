@@ -453,7 +453,7 @@ make doctor              # pool, shared network, ports, hardcoded IPs, restart l
 make certificates-check  # TLS covers the host IP and is not expiring
 make access-check        # ACCESS.md matches the compose files
 make mcp-preflight       # initialize and list tools on all MCP endpoints
-make ai-preflight        # verify native OpenCode and vLLM end to end
+make ai-preflight        # verify native OpenCode and NInfer end to end
 ```
 
 ### 7.2 Containers and secrets

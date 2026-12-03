@@ -23,8 +23,9 @@ Design:
 Environment (same as brief.py):
   TELEGRAM_BOT_TOKEN   Bot API token (required)
   TELEGRAM_CHAT_ID     Authorized chat ID (required)
-  VLLM_URL             e.g. http://glasswing-vllm-qwen38:8000
-  VLLM_MODEL           e.g. qwen3.8-opencode
+  NINFER_URL           e.g. http://glasswing-ninfer:8080
+  NINFER_MODEL         e.g. qwen3.8-27b
+  NINFER_API_KEY       NInfer API key (required)
   KUMA_URL, KUMA_API_TOKEN, BESZEL_URL, BESZEL_API_KEY,
   OPENOBSERVE_URL, OPENOBSERVE_EMAIL, OPENOBSERVE_PASSWORD,
   LITELLM_URL, LITELLM_MASTER_KEY

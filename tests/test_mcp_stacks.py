@@ -183,7 +183,7 @@ class MCPStackTests(unittest.TestCase):
             "DR_RUNBOOK.md",
             "MAINTENANCE.md",
             "stacks/infisical-plan.md",
-            "stacks/vllm/README.md",
+            "stacks/ninfer/README.md",
         ]
         obsolete = (":3019", "STACK=opencode", "stacks/opencode", "glasswing-opencode")
         failures = []

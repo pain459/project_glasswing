@@ -3,7 +3,7 @@
 #
 # Usage:
 #   ./scripts/inspect-images.sh            # all stacks
-#   ./scripts/inspect-images.sh vllm       # specific stack
+#   ./scripts/inspect-images.sh ninfer     # specific stack
 #
 # Output format: stack  image:tag  created
 #

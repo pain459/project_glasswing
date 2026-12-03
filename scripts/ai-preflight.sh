@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Pathfinder AI inference preflight (vLLM).
+# Pathfinder AI inference preflight (NInfer).
 #
 # Usage:
-#   ai-preflight.sh --vllm      vLLM only; used by `make up STACK=vllm`
-#   ai-preflight.sh --opencode  vLLM plus host-installed OpenCode
-#   ai-preflight.sh --all       Same as --opencode (default)
+#   ai-preflight.sh --ninfer      NInfer only; used by `make up STACK=ninfer`
+#   ai-preflight.sh --opencode    NInfer plus host-installed OpenCode
+#   ai-preflight.sh --all         Same as --opencode (default)
 #
 # Verifies:
-#   - the vLLM container is running
-#   - vLLM can see the host GPU
-#   - the model is loaded and serving
+#   - the NInfer container is running
+#   - NInfer can see the host GPU
+#   - the model is loaded and serving (auth required)
 #   - the LiteLLM gateway container is running
 #   - the OpenCode limits, temperature, reasoning and compaction agree with it
 #   - host OpenCode can reach LiteLLM
@@ -19,17 +19,21 @@
 #   - GPU residency is measured and reported
 #
 # Read-only: it does not create, pull, restart, or delete anything.
+#
+# NINFER_API_KEY is required for the authenticated checks. It is read from the
+# environment (e.g. via `make ai-preflight`, which loads it from Infisical).
 set -Eeuo pipefail
 
 case "${1:-}" in
   ""|--all|--opencode) SCOPE="opencode" ;;
-  --vllm)              SCOPE="vllm" ;;
-  --ollama)            SCOPE="vllm" ;;  # backward compat
+  --ninfer)            SCOPE="ninfer" ;;
+  --vllm)              SCOPE="ninfer" ;;  # backward compat
+  --ollama)            SCOPE="ninfer" ;;  # backward compat
   -h|--help)
-    printf 'usage: %s [--vllm|--opencode|--all]\n' "$0"
+    printf 'usage: %s [--ninfer|--opencode|--all]\n' "$0"
     exit 0
     ;;
-  *) printf 'usage: %s [--vllm|--opencode|--all]\n' "$0" >&2; exit 2 ;;
+  *) printf 'usage: %s [--ninfer|--opencode|--all]\n' "$0" >&2; exit 2 ;;
 esac
 
 WITH_OPENCODE=0
@@ -37,15 +41,16 @@ WITH_OPENCODE=0
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-VLLM_CONTAINER="${VLLM_CONTAINER:-glasswing-vllm-qwen38}"
-VLLM_URL="${VLLM_URL:-http://192.168.68.62:3043}"
-VLLM_MODEL="${VLLM_MODEL:-qwen3.8-opencode}"
+NINFER_CONTAINER="${NINFER_CONTAINER:-glasswing-ninfer}"
+NINFER_URL="${NINFER_URL:-http://192.168.68.62:18080}"
+NINFER_MODEL="${NINFER_MODEL:-qwen3.8-27b}"
+NINFER_API_KEY="${NINFER_API_KEY:-}"
 
-# LiteLLM is the only path OpenCode uses; vLLM is the backend behind it.
+# LiteLLM is the only path OpenCode uses; NInfer is the backend behind it.
 LITELLM_CONTAINER="${LITELLM_CONTAINER:-glasswing-litellm}"
 LITELLM_URL="${LITELLM_URL:-http://192.168.68.62:3035}"
-LITELLM_MODEL="${LITELLM_MODEL:-qwen3.8-opencode}"
-LITELLM_FAILBACK_MODEL="${LITELLM_FAILBACK_MODEL:-qwen3.6}"
+LITELLM_MODEL="${LITELLM_MODEL:-qwen3.8-27b}"
+LITELLM_FAILBACK_MODEL="${LITELLM_FAILBACK_MODEL:-qwen3.6-27b}"
 LITELLM_MASTER_KEY="${LITELLM_MASTER_KEY:-}"
 
 # OpenCode (host-installed)
@@ -57,56 +62,69 @@ fail() { printf '\033[0;31m[FAIL]\033[0m %s\n' "$*" >&2; exit 1; }
 warn() { printf '\033[1;33m[WARN]\033[0m %s\n' "$*"; }
 log()  { printf '[INFO] %s\n' "$*"; }
 
+# Authenticated NInfer request helper.
+ninfer_curl() {
+  if [ -n "$NINFER_API_KEY" ]; then
+    curl -sf "$@" -H "Authorization: Bearer ${NINFER_API_KEY}"
+  else
+    curl -sf "$@"
+  fi
+}
+
 # ---------------------------------------------------------------------------
-# 1. vLLM container
+# 1. NInfer container
 # ---------------------------------------------------------------------------
-log "Checking vLLM container..."
-if ! docker inspect "$VLLM_CONTAINER" >/dev/null 2>&1; then
-  fail "$VLLM_CONTAINER is not running (make up STACK=vllm)"
+log "Checking NInfer container..."
+if ! docker inspect "$NINFER_CONTAINER" >/dev/null 2>&1; then
+  fail "$NINFER_CONTAINER is not running (make up STACK=ninfer)"
 fi
-pass "vLLM container is running: $VLLM_CONTAINER"
+pass "NInfer container is running: $NINFER_CONTAINER"
 
 # ---------------------------------------------------------------------------
 # 2. GPU visibility
 # ---------------------------------------------------------------------------
 log "Checking GPU visibility..."
-gpu="$(docker exec "$VLLM_CONTAINER" nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -1 || true)"
+gpu="$(docker exec "$NINFER_CONTAINER" nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -1 || true)"
 if [ -n "$gpu" ]; then
-  pass "vLLM sees the host GPU: $gpu"
+  pass "NInfer sees the host GPU: $gpu"
 else
-  fail "vLLM cannot run nvidia-smi; check NVIDIA Container Toolkit and 'gpus: all'"
+  fail "NInfer cannot run nvidia-smi; check NVIDIA Container Toolkit and 'gpus: all'"
 fi
 
 # ---------------------------------------------------------------------------
 # 3. Model health
 # ---------------------------------------------------------------------------
 log "Checking model health..."
-if curl -sf "${VLLM_URL}/health" >/dev/null 2>&1; then
-  pass "vLLM /health responds"
+if curl -sf "${NINFER_URL}/health" >/dev/null 2>&1; then
+  pass "NInfer /health responds"
 else
-  fail "vLLM /health not responding (model may still be loading)"
+  fail "NInfer /health not responding (model may still be loading)"
 fi
 
 # ---------------------------------------------------------------------------
 # 4. Model list
 # ---------------------------------------------------------------------------
 log "Checking model list..."
-MODELS=$(curl -sf "${VLLM_URL}/v1/models" 2>/dev/null | python3 -c "import sys,json; [print(m['id']) for m in json.load(sys.stdin)['data']]" 2>/dev/null || echo "")
+MODELS=$(ninfer_curl "${NINFER_URL}/v1/models" 2>/dev/null | python3 -c "import sys,json; [print(m['id']) for m in json.load(sys.stdin)['data']]" 2>/dev/null || echo "")
 if [ -n "$MODELS" ]; then
   pass "Models: $MODELS"
 else
-  fail "No models listed at ${VLLM_URL}/v1/models"
+  if [ -z "$NINFER_API_KEY" ]; then
+    warn "No models listed at ${NINFER_URL}/v1/models (NINFER_API_KEY not set; auth required)"
+  else
+    fail "No models listed at ${NINFER_URL}/v1/models"
+  fi
 fi
 
 # ---------------------------------------------------------------------------
 # 5. Inference test
 # ---------------------------------------------------------------------------
 log "Running inference test..."
-RESPONSE=$(curl -sf "${VLLM_URL}/v1/chat/completions" \
+RESPONSE=$(ninfer_curl "${NINFER_URL}/v1/chat/completions" \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "'"$VLLM_MODEL"'",
-    "messages": [{"role": "user", "content": "Say exactly: vLLM is working"}],
+    "model": "'"$NINFER_MODEL"'",
+    "messages": [{"role": "user", "content": "Say exactly: NInfer is working"}],
     "max_tokens": 20,
     "temperature": 0
   }' 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin)['choices'][0]['message']['content'])" 2>/dev/null || echo "")
@@ -114,7 +132,11 @@ RESPONSE=$(curl -sf "${VLLM_URL}/v1/chat/completions" \
 if [ -n "$RESPONSE" ]; then
   pass "Inference test: \"$RESPONSE\""
 else
-  fail "Inference test failed"
+  if [ -z "$NINFER_API_KEY" ]; then
+    warn "Inference test skipped (NINFER_API_KEY not set)"
+  else
+    fail "Inference test failed"
+  fi
 fi
 
 # ---------------------------------------------------------------------------

@@ -5,7 +5,7 @@
 # is started by the gate when the UI is opened or work is submitted.
 #
 # Startup sequence (see app.py):
-#   1. any awake vLLM model is put to sleep via /sleep (weights -> CPU RAM)
+#   1. the resident NInfer container is stopped (suspended models still hold VRAM)
 #   2. the stopped glasswing-comfyui container is started via Docker API
 #   3. ComfyUI /system_stats is polled until healthy, then the request is proxied
 #
@@ -35,11 +35,10 @@ services:
       COMFYUI_CONTAINER: glasswing-comfyui
       COMFYUI_BACKEND: http://glasswing-comfyui:8188
       COMFYUI_WS_BACKEND: ws://glasswing-comfyui:8188
-      VLLM_REGISTRY: /app/model-registry.yaml
+      NINFER_CONTAINER: glasswing-ninfer
       COMFYUI_WAKE_TIMEOUT: "90"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - ../vllm/model-registry.yaml:/app/model-registry.yaml:ro
     networks:
       - glasswing
 
