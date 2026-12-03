@@ -16,12 +16,12 @@ ComfyUI itself listens only on the internal Docker network (`glasswing-comfyui:8
 
 Wake sequence:
 
-1. Parse `stacks/vllm/model-registry.yaml` for every vLLM container and port.
-2. `GET /is_sleeping`, then `POST /sleep` on each awake model (~2s, weights stay in host RAM).
-3. Containers that are `restarting`, unresponsive, or fail to confirm a clean sleep are **stopped** through the Docker API, because they may still hold VRAM.
-4. Start the stopped `glasswing-comfyui` container via the Docker socket.
-5. Poll `http://glasswing-comfyui:8188/system_stats` until healthy (up to 90s).
-6. Stream the original request/response; WebSockets are bridged in both directions.
+1. Stop the resident `glasswing-ninfer` container via the Docker API (NInfer
+   suspends its models natively, but a suspended model still holds weights in
+   VRAM, so the container must stop for ComfyUI to get the full card).
+2. Start the stopped `glasswing-comfyui` container via the Docker socket.
+3. Poll `http://glasswing-comfyui:8188/system_stats` until healthy (up to 90s).
+4. Stream the original request/response; WebSockets are bridged in both directions.
 
 **Expected cold start:** 10–20s on first use after coding. Idle ComfyUI consumes no
 GPU compute, but it does hold VRAM, so the handoff must happen before a prompt
@@ -29,9 +29,9 @@ loads a checkpoint.
 
 ## Reverse handoff
 
-Coding reclaims the GPU automatically: `.opencode/plugins/vllm-autoswitch.ts`
-calls `make vllm-model`, which now runs `scripts/gpu-mode.sh evict-comfyui`
-(queue-guarded) before waking vLLM. A queued ComfyUI prompt blocks the switch
+Coding reclaims the GPU with `make gpu-ninfer`: `scripts/gpu-mode.sh ninfer`
+stops ComfyUI (queue-guarded) and restarts NInfer, which resumes its suspended
+models natively on the next request. A queued ComfyUI prompt blocks the switch
 with a clear error; `FORCE=1` overrides it.
 
 ## Operations

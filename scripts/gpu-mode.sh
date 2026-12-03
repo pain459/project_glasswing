@@ -1,36 +1,37 @@
 #!/usr/bin/env bash
-# GPU arbitration: ComfyUI and vLLM share the RTX 4090.
+# GPU arbitration: ComfyUI and NInfer share the RTX 4090.
 #
 # Usage:
-#   scripts/gpu-mode.sh comfyui        # stop vLLM, free the GPU for ComfyUI
-#   scripts/gpu-mode.sh vllm           # evict ComfyUI, start the default vLLM model
-#   scripts/gpu-mode.sh evict-comfyui  # stop ComfyUI only (used by model switching)
-#   scripts/gpu-mode.sh prepare-vllm S # stop every model not in service set S
+#   scripts/gpu-mode.sh comfyui        # suspend NInfer models, free the GPU for ComfyUI
+#   scripts/gpu-mode.sh ninfer          # evict ComfyUI, ensure NInfer is serving
+#   scripts/gpu-mode.sh evict-comfyui  # stop ComfyUI only
 #   scripts/gpu-mode.sh status         # show who owns the GPU
 #
 # Called by:
 #   make gpu-comfyui  →  scripts/gpu-mode.sh comfyui
-#   make gpu-vllm     →  scripts/gpu-mode.sh vllm
+#   make gpu-ninfer   →  scripts/gpu-mode.sh ninfer
 #   make gpu-status   →  scripts/gpu-mode.sh status
-#   switch-model.sh   →  scripts/gpu-mode.sh evict-comfyui
-#   vllm pre-up.sh    →  scripts/gpu-mode.sh prepare-vllm <services...>
+#   comfyui pre-up.sh →  scripts/gpu-mode.sh evict-comfyui
 #
 # Design:
-#   - Exactly one model may run at a time. Other vLLM containers are STOPPED,
-#     not slept: a slept model still holds VRAM and starved the 27B into OOM.
+#   - NInfer owns the GPU natively: models are suspended/resumed in place
+#     (sleep-idle-seconds=300, model-suspend=true). No container restarts.
+#   - For ComfyUI, the NInfer container is stopped so the driver can
+#     reclaim the full VRAM. NInfer restarts cleanly (models reload from
+#     the host cache; see stacks/ninfer/).
 #   - ComfyUI has no /free endpoint that works mid-prompt. We stop the
 #     container to guarantee GPU release.
-#   - The queue guard on the vllm path prevents evicting ComfyUI while
+#   - The queue guard on the ninfer path prevents evicting ComfyUI while
 #     a prompt is in flight (unless FORCE=1).
 
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VLLM_REGISTRY="${REPO_ROOT}/stacks/vllm/model-registry.yaml"
-VLLM_SWITCH="${REPO_ROOT}/stacks/vllm/switch-model.sh"
 # Docker publishes these ports on the LAN IP, not on loopback.
 HOST_IP="${GLASSWING_HOST_IP:-$(sed -n 's/^GLASSWING_HOST_IP=//p;s/^HOST_IP=//p' "$(dirname "${BASH_SOURCE[0]}")/../stacks/infisical/.env" 2>/dev/null | head -n1 | tr -d '"')}"
 HOST_IP="${HOST_IP:-192.168.68.62}"
+NINFER_CONTAINER="glasswing-ninfer"
+NINFER_HOST="${HOST_IP}:18080"
 COMFYUI_CONTAINER="glasswing-comfyui"
 COMFYUI_HOST="${HOST_IP}:3042"
 
@@ -40,114 +41,13 @@ die()  { err "$@"; exit 1; }
 
 # --- Helpers -----------------------------------------------------------------
 
-# Parse the vLLM registry to get container|port|service triples. Service names
-# let callers reason about what Compose is about to start (see prepare_vllm).
-vllm_models() {
-  local current_model="" container="" service="" port=""
-  while IFS= read -r line; do
-    if [[ "$line" =~ ^[[:space:]]*# ]] || [[ -z "${line// /}" ]]; then
-      continue
-    fi
-    if [[ "$line" =~ ^[[:space:]]{2}([a-zA-Z0-9._-]+):$ ]]; then
-      current_model="${BASH_REMATCH[1]}"
-      container=""; service=""; port=""
-      continue
-    fi
-    [[ -n "$current_model" ]] || continue
-
-    if [[ "$line" =~ ^[[:space:]]{4}container:[[:space:]]*(.+)$ ]]; then
-      container="${BASH_REMATCH[1]}"
-    fi
-    if [[ "$line" =~ ^[[:space:]]{4}service:[[:space:]]*(.+)$ ]]; then
-      service="${BASH_REMATCH[1]}"
-    fi
-    if [[ "$line" =~ ^[[:space:]]{4}port:[[:space:]]*([0-9]+) ]]; then
-      port="${BASH_REMATCH[1]}"
-    fi
-
-    # container and port are the last two keys we need, so emit there.
-    if [[ -n "$container" && -n "$port" ]]; then
-      echo "$container|$port|$service"
-      current_model=""; container=""; service=""; port=""
-    fi
-  done < <(awk '/^models:/{found=1;next} found' "$VLLM_REGISTRY")
-}
-
-# Parse the registry for the model marked `default: true`.
-# Output: model|container|port
-vllm_defaults() {
-  local model="" container="" port="" is_default=""
-  while IFS= read -r line; do
-    if [[ "$line" =~ ^[[:space:]]{2}([a-zA-Z0-9._-]+):$ ]]; then
-      model="${BASH_REMATCH[1]}"; container=""; port=""; is_default=""
-      continue
-    fi
-    [[ -n "$model" && "$line" =~ ^[[:space:]]{4}container:[[:space:]]*(.+)$ ]] && \
-      container="${BASH_REMATCH[1]}"
-    [[ -n "$model" && "$line" =~ ^[[:space:]]{4}port:[[:space:]]*([0-9]+) ]] && \
-      port="${BASH_REMATCH[1]}"
-    [[ -n "$model" && "$line" =~ ^[[:space:]]{4}default:[[:space:]]*true ]] && \
-      is_default="true"
-    if [[ -n "$container" && -n "$port" && "$is_default" == "true" ]]; then
-      echo "$model|$container|$port"
-      model=""; container=""; port=""; is_default=""
-    fi
-  done < <(awk '/^models:/{found=1;next} found' "$VLLM_REGISTRY")
-}
-
 container_state() {
   local state
   state=$(docker inspect "$1" --format='{{.State.Status}}' 2>/dev/null || true)
   echo "${state:-missing}"
 }
 
-# One word per container: awake, asleep, unresponsive, restarting, stopped...
-# /health stays 200 while asleep, so /is_sleeping is the only authority.
-vllm_state() {
-  local container="$1" port="$2" state sleep_state
-  state=$(container_state "$container")
-  case "$state" in
-    running)
-      sleep_state=$(curl -sf --max-time 5 "http://${HOST_IP}:$port/is_sleeping" 2>/dev/null || true)
-      if [[ "$sleep_state" == *'"is_sleeping":true'* ]]; then
-        echo "asleep"
-      elif [[ "$sleep_state" == *'"is_sleeping":false'* ]]; then
-        echo "awake"
-      else
-        echo "unresponsive"
-      fi
-      ;;
-    exited|created|dead|paused)
-      echo "stopped"
-      ;;
-    *)
-      echo "$state"
-      ;;
-  esac
-}
-
-vllm_awake() {
-  [[ "$(vllm_state "$1" "$2")" == "awake" ]]
-}
-
-vllm_asleep() {
-  [[ "$(vllm_state "$1" "$2")" == "asleep" ]]
-}
-
-wait_for_vllm_awake() {
-  local container="$1" port="$2" timeout="${3:-90}"
-  local deadline=$((SECONDS + timeout))
-  while (( SECONDS < deadline )); do
-    case "$(vllm_state "$container" "$port")" in
-      awake) return 0 ;;
-      stopped) return 1 ;;
-    esac
-    sleep 2
-  done
-  return 1
-}
-
-stop_vllm_container() {
+stop_container() {
   local container="$1" reason="$2" state
   state=$(container_state "$container")
   case "$state" in
@@ -160,97 +60,8 @@ stop_vllm_container() {
   esac
 }
 
-# A non-target model is always stopped via stop_vllm_container above. Sleeping
-# it would leave weights in VRAM and let it starve the model that must run.
-
-# Stop every model except the target. No non-target container may keep running:
-# even a slept model holds VRAM and can starve the one that must run.
-stop_all_vllm_except() {
-  local keep_container="$1" keep_port="$2" container port service
-  while IFS='|' read -r container port service; do
-    [[ -z "$container" ]] && continue
-    [[ "$container" == "$keep_container" ]] && continue
-    if [[ "$port" == "$keep_port" ]]; then
-      if [[ "$(container_state "$container")" =~ ^(running|restarting)$ ]]; then
-        stop_vllm_container "$container" "shares port $port with the target"
-      fi
-      continue
-    fi
-    stop_vllm_container "$container" "only one model may run"
-  done < <(vllm_models)
-}
-
-# Make room for the services Compose is about to start. Called by
-# stacks/vllm/pre-up.sh with the Compose service names from `compose config
-# --services`, so `make up STACK=vllm` obeys the same one-running-model rule as
-# switch-model.sh. Anything that is not incoming is stopped; a container that
-# shares a port with an incoming service is stopped because Compose must bind
-# that port.
-prepare_vllm() {
-  local -a keep_services=("$@")
-  if (( ${#keep_services[@]} == 0 )); then
-    log "No vLLM service is about to start; nothing to prepare."
-    return 0
-  fi
-
-  local -a registry=() keep_ports=()
-  local entry container port service keep is_target shares
-
-  while IFS='|' read -r container port service; do
-    [[ -n "$container" ]] || continue
-    registry+=("$container|$port|$service")
-  done < <(vllm_models)
-
-  # Ports the incoming services will bind.
-  for entry in "${registry[@]}"; do
-    IFS='|' read -r container port service <<<"$entry"
-    for keep in "${keep_services[@]}"; do
-      if [[ "$service" == "$keep" ]]; then
-        keep_ports+=("$port")
-        break
-      fi
-    done
-  done
-
-  log "Preparing GPU for: ${keep_services[*]} (port(s): ${keep_ports[*]})"
-
-  for entry in "${registry[@]}"; do
-    IFS='|' read -r container port service <<<"$entry"
-
-    is_target=0
-    for keep in "${keep_services[@]}"; do
-      if [[ "$service" == "$keep" ]]; then
-        is_target=1
-        break
-      fi
-    done
-
-    if (( is_target )); then
-      # Compose owns this container. Only clear a stuck one so `up` can start it.
-      case "$(vllm_state "$container" "$port")" in
-        unresponsive|restarting|starting)
-          stop_vllm_container "$container" "stuck while Compose starts it" ;;
-      esac
-      continue
-    fi
-
-    shares=0
-    for keep in "${keep_ports[@]}"; do
-      if [[ "$port" == "$keep" ]]; then
-        shares=1
-        break
-      fi
-    done
-    if (( shares )); then
-      case "$(container_state "$container")" in
-        running|restarting)
-          stop_vllm_container "$container" "shares port $port with an incoming service" ;;
-      esac
-      continue
-    fi
-
-    stop_vllm_container "$container" "only one model may run"
-  done
+gpu_free_mb() {
+  nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits 2>/dev/null | head -1
 }
 
 comfyui_running() {
@@ -261,18 +72,14 @@ comfyui_healthy() {
   curl -sf "http://${COMFYUI_HOST}/system_stats" >/dev/null 2>&1
 }
 
-gpu_free_mb() {
-  nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits 2>/dev/null | head -1
-}
-
-# --- comfyui mode: stop vLLM ---------------------------------------------------
+# --- comfyui mode: stop NInfer ------------------------------------------------
 
 mode_comfyui() {
-  log "Stopping every vLLM model before handing the GPU to ComfyUI..."
+  log "Stopping NInfer before handing the GPU to ComfyUI..."
 
-  # No model is the target: pass sentinels so every registry entry is visited.
-  # Sleeping would keep weights in VRAM, so every model is stopped.
-  stop_all_vllm_except "__comfyui__" "__comfyui__"
+  # NInfer suspends models natively, but a suspended model still holds
+  # weights in VRAM. Stop the container so ComfyUI gets the full card.
+  stop_container "$NINFER_CONTAINER" "handing GPU to ComfyUI"
 
   # Give the driver a moment to reclaim the freed VRAM.
   local free_mb="" waited=0
@@ -295,13 +102,14 @@ mode_comfyui() {
   log "Done. GPU is ready for ComfyUI."
 }
 
-# --- vllm mode: evict ComfyUI -------------------------------------------------
+# --- ninfer mode: evict ComfyUI ----------------------------------------------
 
-# Stop ComfyUI only. No vLLM wake here: switch-model.sh calls this before
-# starting/waking whichever model the caller actually asked for.
+# Stop ComfyUI only. NInfer resumes its models natively on the next request
+# (sleep-idle-seconds=300); if the container was stopped for ComfyUI,
+# `make up STACK=ninfer` restarts it.
 evict_comfyui() {
   if ! comfyui_running; then
-    log "ComfyUI is not running. GPU is free for vLLM."
+    log "ComfyUI is not running. GPU is free for NInfer."
     return 0
   fi
 
@@ -323,57 +131,25 @@ evict_comfyui() {
 
   local free_mb
   free_mb=$(gpu_free_mb)
-  log "GPU is free (${free_mb:-unknown} MiB available). Ready for vLLM."
+  log "GPU is free (${free_mb:-unknown} MiB available). Ready for NInfer."
 }
 
-# Start only the registry's default model, stopping every other model first.
-# Two 27B models cannot coexist on the 24 GiB card.
-wake_vllm_default() {
-  local found=false model container port state
-  while IFS='|' read -r model container port; do
-    found=true
-    state=$(vllm_state "$container" "$port")
-
-    # Exclusivity first: the target only gets VRAM once everyone else yields.
-    stop_all_vllm_except "$container" "$port"
-
-    case "$state" in
-      awake)
-        log "  $container is already awake."
-        ;;
-      asleep)
-        log "  Waking $container (port $port)..."
-        if curl -sf -X POST --max-time 60 "http://${HOST_IP}:$port/wake_up" >/dev/null 2>&1 && \
-           wait_for_vllm_awake "$container" "$port" 120; then
-          log "  $container is awake."
-        else
-          log "  WARNING: /wake_up failed for $container. Restarting it..."
-          "$VLLM_SWITCH" "$model" || log "  WARNING: could not restart $model."
-        fi
-        ;;
-      unresponsive|restarting|starting)
-        log "  $container is $state. Stopping it before a clean start..."
-        stop_vllm_container "$container" "not cleanly awake ($state)"
-        "$VLLM_SWITCH" "$model" || log "  WARNING: could not start $model."
-        ;;
-      stopped|missing)
-        log "  $container is not running. Starting it via switch-model.sh..."
-        "$VLLM_SWITCH" "$model" || log "  WARNING: could not start $model."
-        ;;
-      *)
-        log "  $container is $state. Starting it via switch-model.sh..."
-        "$VLLM_SWITCH" "$model" || log "  WARNING: could not start $model."
-        ;;
-    esac
-  done < <(vllm_defaults)
-  if ! $found; then
-    err "No default model found in $VLLM_REGISTRY."
-  fi
-}
-
-mode_vllm() {
+mode_ninfer() {
   evict_comfyui
-  wake_vllm_default
+
+  # Ensure NInfer is serving. It resumes suspended models natively on the
+  # first request; if the container is stopped (e.g. after a ComfyUI
+  # session), restart it.
+  case "$(container_state "$NINFER_CONTAINER")" in
+    running)
+      log "NInfer container is running (models resume natively on demand)."
+      ;;
+    *)
+      log "Starting NInfer container..."
+      docker start "$NINFER_CONTAINER" >/dev/null 2>&1 || \
+        die "Could not start $NINFER_CONTAINER. Run: make up STACK=ninfer"
+      ;;
+  esac
 }
 
 # --- status ------------------------------------------------------------------
@@ -384,24 +160,15 @@ mode_status() {
     echo "  (nvidia-smi not available)"
   echo ""
 
-  echo "=== vLLM Status ==="
-  local any_awake=false awake_count=0
-  while IFS='|' read -r container port service; do
-    local state
-    state=$(vllm_state "$container" "$port")
-    case "$state" in
-      awake) state="AWAKE"; any_awake=true; awake_count=$(( awake_count + 1 )) ;;
-      asleep) state="asleep" ;;
-      unresponsive) state="UNRESPONSIVE (holds VRAM; stop it)" ;;
-      restarting|starting) state="$state (restart loop)" ;;
-      stopped|missing) state="stopped" ;;
-    esac
-    echo "  $container (port $port): $state"
-  done < <(vllm_models)
-  if ! $any_awake; then
-    echo "  (no vLLM model is awake)"
-  elif (( awake_count > 1 )); then
-    echo "  WARNING: $awake_count vLLM models are awake; only one should be."
+  echo "=== NInfer Status ==="
+  local state
+  state=$(container_state "$NINFER_CONTAINER")
+  if [[ "$state" == "running" ]]; then
+    local health
+    health=$(docker inspect "$NINFER_CONTAINER" --format='{{.State.Health.Status}}' 2>/dev/null || echo "unknown")
+    echo "  $NINFER_CONTAINER: running (health: $health)"
+  else
+    echo "  $NINFER_CONTAINER: $state"
   fi
 
   echo ""
@@ -411,11 +178,6 @@ mode_status() {
       echo "  ComfyUI:   RUNNING (healthy)"
     else
       echo "  ComfyUI:   RUNNING (not healthy)"
-    fi
-    if $any_awake; then
-      echo "  WARNING: ComfyUI and a vLLM model are both resident."
-      echo "           ComfyUI's idle CUDA context holds ~390 MiB that a 27B"
-      echo "           model tuned to 1.01x KV needs; run 'make vllm-sync'."
     fi
   else
     echo "  ComfyUI:   stopped"
@@ -435,21 +197,17 @@ case "${1:-}" in
     comfyui)
         mode_comfyui
         ;;
-    vllm)
-        mode_vllm
+    ninfer)
+        mode_ninfer
         ;;
     evict-comfyui)
         evict_comfyui
-        ;;
-    prepare-vllm)
-        shift
-        prepare_vllm "$@"
         ;;
     status)
         mode_status
         ;;
     *)
-        echo "Usage: $0 {comfyui|vllm|evict-comfyui|status}" >&2
+        echo "Usage: $0 {comfyui|ninfer|evict-comfyui|status}" >&2
         exit 1
         ;;
 esac

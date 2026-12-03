@@ -3,7 +3,7 @@
 #
 # Usage:
 #   ./scripts/check-updates.sh              # check all stacks
-#   ./scripts/check-updates.sh vllm         # check specific stack
+#   ./scripts/check-updates.sh ninfer       # check specific stack
 #
 # Requires: docker, jq
 # Run on the host where Docker is available.
@@ -69,7 +69,7 @@ KNOWN_LATEST=(
   ["ghcr.io/kareadita/kavita"]="0.9.1.4"
   ["docker.io/adguard/adguardhome"]="0.107.79"
   ["docker.io/infisical/infisical"]="0.167.4"
-  ["vllm/vllm-openai"]="latest"
+  ["ghcr.io/iamwavecut/ninfer-all"]="cuda12.9"
   ["ghcr.io/huggingface/text-embeddings-inference"]="cpu-1.5"
   ["docker.io/otel/opentelemetry-collector-contrib"]="0.164.0"
   ["docker.io/excalidraw/excalidraw"]="0.18.1"

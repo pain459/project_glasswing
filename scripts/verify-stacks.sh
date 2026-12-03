@@ -23,11 +23,11 @@ DISCOVERED=$(make --no-print-directory list-stacks)
 }
 
 STACKS=()
-for stack in infisical vllm tei; do
+for stack in infisical ninfer tei; do
   printf '%s\n' "$DISCOVERED" | grep -qx "$stack" && STACKS+=("$stack")
 done
 while IFS= read -r stack; do
-  [[ "$stack" == infisical || "$stack" == vllm || "$stack" == tei ]] && continue
+  [[ "$stack" == infisical || "$stack" == ninfer || "$stack" == tei ]] && continue
   STACKS+=("$stack")
 done <<< "$DISCOVERED"
 

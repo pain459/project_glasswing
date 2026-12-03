@@ -172,7 +172,7 @@ On a fresh host, register the secrets first ([REBUILD.md](REBUILD.md) phases 5â€
 Then bring up individual stacks, or reconcile everything:
 
 ```bash
-make up STACK=vllm
+make up STACK=ninfer
 make restart-all
 ```
 
@@ -189,8 +189,8 @@ make restart-all
 | `make check STACK=name` | Validate Compose config, then show status |
 | `make status` | Show every running container |
 | `make list-stacks` | List discovered stacks |
-| `make vllm-model MODEL=name` | Switch the active vLLM model (`list` shows available models) |
-| `make ai-preflight` | Validate the vLLM/OpenCode inference baseline |
+| `make gpu-ninfer` | Evict ComfyUI, wake NInfer (models resume natively) |
+| `make ai-preflight` | Validate the NInfer/OpenCode inference baseline |
 | `make mcp-preflight` | Complete an MCP handshake and list tools on all three host-only endpoints |
 | `make doctor` | Preflight host IP, Docker pool headroom, port collisions, hardcoded IPs, orphan networks, restart loops, Infisical |
 | `make network` | Create the shared `glasswing` bridge (explicit subnet, no pool slot) |
@@ -213,10 +213,10 @@ Every lifecycle target calls the same `run_compose` macro. It validates the stac
 
 `up` also runs optional hooks owned by the stack: `stacks/<name>/pre-up.sh` before the Compose command and `stacks/<name>/post-up.sh` once the stack is healthy. Setup and validation live next to the stack instead of in extra top-level commands:
 
-- `make up STACK=vllm` starts the inference backend, enforces the one-awake-model invariant, and validates GPU access, model residency, and a non-truncated coding response.
+- `make up STACK=ninfer` starts the inference backend (NInfer suspends/resumes models natively; no one-awake-model bookkeeping needed).
 - `make up STACK=open-notebook-mcp`, `make up STACK=steel-mcp`, and `make up STACK=serena` each start one MCP service and run a protocol-level post-up check.
 
-`make vllm-model` and `make ai-preflight` remain available for re-running one step without a redeploy.
+`make gpu-status` and `make ai-preflight` remain available for re-running one step without a redeploy.
 
 `INFISICAL_PATH` overrides the secret path for a stack. The default is `/<stack>`, and the collectors reuse `/openobserve`.
 
@@ -224,7 +224,7 @@ Every lifecycle target calls the same `run_compose` macro. It validates the stac
 
 | Stack | Port(s) | Purpose |
 | --- | --- | --- |
-| `vllm` | 3043â€“3045 | Local LLM inference on the RTX 4090 |
+| `ninfer` | 18080 | Local LLM inference on the RTX 4090 (NInfer, native model suspend/resume) |
 | `litellm` | 3035 | OpenAI-compatible gateway with token and cost tracking |
 | `flowise` | 3002 | Visual agent flows |
 | `uptime-kuma` | 3003 | Availability checks |

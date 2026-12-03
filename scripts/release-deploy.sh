@@ -375,13 +375,13 @@ main() {
   fi
   total=$((total + 1))
 
-  # Deploy vllm + tei second (inference backends)
-  info "Deploying vLLM (inference backend)..."
-  if deploy_stack "vllm"; then
+  # Deploy ninfer + tei second (inference backends)
+  info "Deploying NInfer (inference backend)..."
+  if deploy_stack "ninfer"; then
     success=$((success + 1))
   else
     failed=$((failed + 1))
-    fail_list="$fail_list\n  - vllm"
+    fail_list="$fail_list\n  - ninfer"
   fi
   total=$((total + 1))
 
@@ -397,7 +397,7 @@ main() {
   # Deploy remaining stacks
   while IFS= read -r stack; do
     # Skip already deployed
-    [ "$stack" = "infisical" ] || [ "$stack" = "vllm" ] || [ "$stack" = "tei" ] && continue
+    [ "$stack" = "infisical" ] || [ "$stack" = "ninfer" ] || [ "$stack" = "tei" ] && continue
 
     total=$((total + 1))
     if deploy_stack "$stack"; then

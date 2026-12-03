@@ -2,7 +2,7 @@
 """Glasswing situation brief.
 
 Gathers a compact snapshot of the platform, reasons over it with the local
-vLLM model, and pushes a plain-English brief to Telegram.
+NInfer model, and pushes a plain-English brief to Telegram.
 
 Design goals:
   - Local inference only (no cloud calls).
@@ -13,8 +13,9 @@ Design goals:
 Environment (injected by Infisical via with-infisical.sh):
   TELEGRAM_BOT_TOKEN   Bot API token (required)
   TELEGRAM_CHAT_ID     Destination chat (required)
-  VLLM_URL             e.g. http://glasswing-vllm-qwen38:8000 (required)
-  VLLM_MODEL           e.g. qwen3.8-opencode (default)
+  NINFER_URL           e.g. http://glasswing-ninfer:8080 (required)
+  NINFER_MODEL         e.g. qwen3.8-27b (default)
+  NINFER_API_KEY       NInfer API key (required)
   KUMA_URL             e.g. http://glasswing-uptime-kuma:3001 (optional)
   KUMA_API_TOKEN       Uptime Kuma API token (optional, for /api/status)
   BESZEL_URL           e.g. http://glasswing-beszel:8090 (optional)
@@ -43,8 +44,9 @@ from datetime import datetime, timezone
 
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
-VLLM_URL = os.environ.get("VLLM_URL", "http://glasswing-vllm-qwen38:8000").rstrip("/")
-VLLM_MODEL = os.environ.get("VLLM_MODEL", "qwen3.8-opencode")
+NINFER_URL = os.environ.get("NINFER_URL", "http://glasswing-ninfer:8080").rstrip("/")
+NINFER_MODEL = os.environ.get("NINFER_MODEL", "qwen3.8-27b")
+NINFER_API_KEY = os.environ.get("NINFER_API_KEY", "")
 KUMA_URL = os.environ.get("KUMA_URL", "http://glasswing-uptime-kuma:3001").rstrip("/")
 KUMA_API_TOKEN = os.environ.get("KUMA_API_TOKEN", "")
 BESZEL_URL = os.environ.get("BESZEL_URL", "http://glasswing-beszel:8090").rstrip("/")
@@ -88,7 +90,15 @@ def http_post(url: str, payload: dict, headers: dict | None = None) -> dict | No
         with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
             body = resp.read().decode("utf-8", errors="replace")
             return json.loads(body)
-    except (urllib.error.URLError, urllib.error.HTTPError, json.JSONDecodeError, OSError) as e:
+    except urllib.error.HTTPError as e:
+        detail = ""
+        try:
+            detail = e.read().decode("utf-8", errors="replace")[:300]
+        except OSError:
+            pass
+        print(f"[warn] POST {url} failed: HTTP {e.code} {detail}", file=sys.stderr)
+        return None
+    except (urllib.error.URLError, json.JSONDecodeError, OSError) as e:
         print(f"[warn] POST {url} failed: {e}", file=sys.stderr)
         return None
 
@@ -422,7 +432,7 @@ def reason(snapshot: dict) -> str:
     user_message = f"Here is the current snapshot:\n\n{json.dumps(snapshot, indent=2)}"
 
     payload = {
-        "model": VLLM_MODEL,
+        "model": NINFER_MODEL,
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": user_message},
@@ -432,15 +442,16 @@ def reason(snapshot: dict) -> str:
         "stream": False,
     }
 
-    # vLLM OpenAI-compatible endpoint
-    data = http_post(f"{VLLM_URL}/v1/chat/completions", payload)
+    # NInfer OpenAI-compatible endpoint (requires Bearer auth)
+    headers = {"Authorization": f"Bearer {NINFER_API_KEY}"} if NINFER_API_KEY else None
+    data = http_post(f"{NINFER_URL}/v1/chat/completions", payload, headers=headers)
     if data is None:
-        return "⚠️ **Brief generation failed** — vLLM is unreachable or the model is not loaded. The raw snapshot is attached below.\n\n```\n" + json.dumps(snapshot, indent=2) + "\n```"
+        return "⚠️ **Brief generation failed** — NInfer is unreachable or the model is not loaded. The raw snapshot is attached below.\n\n```\n" + json.dumps(snapshot, indent=2) + "\n```"
 
     try:
         return data["choices"][0]["message"]["content"]
     except (KeyError, IndexError) as e:
-        return f"⚠️ **Brief generation failed** — unexpected vLLM response: {e}"
+        return f"⚠️ **Brief generation failed** — unexpected NInfer response: {e}"
 
 
 # ---------------------------------------------------------------------------
@@ -768,7 +779,7 @@ def paperless_get_document(doc_id: int) -> dict | None:
 
 def main() -> int:
     print(f"[INFO] Glasswing situation brief — {datetime.now(timezone.utc).isoformat()}")
-    print(f"[INFO] vLLM: {VLLM_URL} (model: {VLLM_MODEL})")
+    print(f"[INFO] NInfer: {NINFER_URL} (model: {NINFER_MODEL})")
     print(f"[INFO] Telegram: chat_id={TELEGRAM_CHAT_ID[:4]}...")
 
     # 1. Gather

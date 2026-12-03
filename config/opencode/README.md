@@ -51,10 +51,9 @@ the key non-interactively.
 | Concern | File |
 |---|---|
 | Host OpenCode config (sanitized) | `config/opencode/opencode.example.json` |
-| Backend auto-switch plugin | `.opencode/plugins/vllm-autoswitch.ts` |
-| Model → port source of truth | `stacks/vllm/model-registry.yaml` |
-| Switch implementation | `stacks/vllm/switch-model.sh` |
+| Model → optimization profile source of truth | `stacks/ninfer/config/models.ini` |
 | GPU arbitration | `scripts/gpu-mode.sh` |
 
-None of these are symlinks. The two scripts above are the only bridge between
-the host config and the repository.
+None of these are symlinks. The script above is the only bridge between the
+host config and the repository. Model switching is native to NInfer
+(suspend/resume); no plugin is needed.

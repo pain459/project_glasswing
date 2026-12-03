@@ -4,42 +4,41 @@ Local AI inference, agent workflows, observability, and RAG — all running on t
 
 ---
 
-## vLLM
+## NInfer
 
 > **Local LLM inference on NVIDIA RTX 4090**
 
-- **URL:** [http://192.168.68.62:3043](http://192.168.68.62:3043)
-- **Ports:** `:3043` (primary), `:3044` (failback)
-- **Container:** `glasswing-vllm-qwen38`
-- **Stack:** `stacks/vllm/`
+- **URL:** [http://192.168.68.62:18080](http://192.168.68.62:18080)
+- **Port:** `:18080`
+- **Container:** `glasswing-ninfer`
+- **Stack:** `stacks/ninfer/`
 
 ### How it works
 
-vLLM serves OpenAI-compatible chat completions on the RTX 4090. The primary
-model is `qwen3.8-opencode` (27B, 131k context); `qwen3.6` is the failback on
-port 3044. Exactly one model may run at a time — the GPU is shared with ComfyUI
-and the two are arbitrated by `scripts/gpu-mode.sh`.
+NInfer serves OpenAI-compatible chat completions on the RTX 4090. The primary
+model is `qwen3.8-27b` (27B, 128k context, DFlash2 speculation); `qwen3.6-27b`
+is the failback on the same router. NInfer's native router suspends and resumes
+models in place (no container restarts), and the GPU is shared with ComfyUI —
+the two are arbitrated by `scripts/gpu-mode.sh`.
 
 ```
 Client (Flowise, AnythingLLM, LiteLLM/OpenCode)
     │
-    │  HTTP POST /v1/chat/completions
+    │  HTTP POST /v1/chat/completions  (Bearer NINFER_API_KEY)
     ▼
-vLLM :3043 (qwen3.8-opencode)
-vLLM :3044 (qwen3.6, failback)
+NInfer :18080 (qwen3.8-27b primary, qwen3.6-27b failback)
 ```
 
 ### GPU passthrough
 
 The container has direct GPU access via NVIDIA Container Toolkit. VRAM is used
-for model weights and the KV cache.
+for model weights and the KV cache (rk4v4).
 
 ### Key endpoints
 
-- `POST /v1/chat/completions` — Chat completion (OpenAI-compatible)
+- `POST /v1/chat/completions` — Chat completion (OpenAI-compatible, Bearer auth)
 - `GET /v1/models` — List served models
-- `GET /health` — Health check
-- `POST /sleep`, `POST /wake_up` — Sleep/wake for GPU arbitration
+- `GET /health` — Health check (does not wake a suspended model)
 
 ---
 
@@ -68,7 +67,7 @@ workloads (AnythingLLM, Open Notebook) without consuming GPU VRAM.
 
 ### How it works
 
-Drag-and-drop interface for building LLM workflows. Connects to the local vLLM
+Drag-and-drop interface for building LLM workflows. Connects to the local NInfer
 backend as the model provider. Supports:
 - Chat chains with memory
 - Tool calling (web search, code execution)
@@ -76,7 +75,7 @@ backend as the model provider. Supports:
 - Conditional branching
 
 ```
-User → Flowise → vLLM (llm)
+User → Flowise → NInfer (llm)
                 ↘ Vector Store (RAG)
                 ↘ Tools (search, calculator)
 ```
@@ -94,7 +93,7 @@ User → Flowise → vLLM (llm)
 
 ### How it works
 
-Document-based AI chat. Upload PDFs, text files, or web pages, then chat with them using vLLM as the LLM backend.
+Document-based AI chat. Upload PDFs, text files, or web pages, then chat with them using NInfer as the LLM backend.
 
 ```
 Document upload
@@ -106,7 +105,7 @@ Text extraction → Chunking → Embedding
 Vector Store (local)
     │
     ▼
-Chat → Retrieve relevant chunks → vLLM generates response
+Chat → Retrieve relevant chunks → NInfer generates response
 ```
 
 ### Workspaces

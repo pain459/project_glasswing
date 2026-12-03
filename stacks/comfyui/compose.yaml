@@ -4,7 +4,7 @@
 #
 # GPU arbitration: this stack and the vLLM models share the RTX 4090.
 #   make gpu-comfyui   # sleep vLLM, start ComfyUI
-#   make gpu-vllm      # evict ComfyUI, wake the default vLLM model
+#   make gpu-ninfer    # evict ComfyUI, wake NInfer
 #   make gpu-status    # show who owns the GPU
 #
 # The always-on `comfyui-gate` stack owns host port 3042. ComfyUI is reachable

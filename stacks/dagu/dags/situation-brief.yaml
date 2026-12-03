@@ -1,7 +1,7 @@
 # Situation Brief
 #
 # Runs the Glasswing situation brief every 6 hours: gathers a snapshot of
-# the platform, reasons over it with the local vLLM model, and pushes a
+# the platform, reasons over it with the local NInfer model, and pushes a
 # plain-English brief to Telegram.
 #
 # How it works:
@@ -50,8 +50,9 @@ steps:
           -e OPENOBSERVE_EMAIL="$ZO_ROOT_USER_EMAIL" \
           -e OPENOBSERVE_PASSWORD="$ZO_ROOT_USER_PASSWORD" \
           -e TZ="$GLASSWING_TZ" \
-          -e VLLM_URL="http://glasswing-vllm-qwen38:8000" \
-          -e VLLM_MODEL="qwen3.8-opencode" \
+          -e NINFER_URL="http://glasswing-ninfer:8080" \
+          -e NINFER_MODEL="qwen3.8-27b" \
+          -e NINFER_API_KEY \
           -e KUMA_URL="http://glasswing-uptime-kuma:3001" \
           -e BESZEL_URL="http://glasswing-beszel:8090" \
           -e OPENOBSERVE_URL="http://glasswing-openobserve:5080" \

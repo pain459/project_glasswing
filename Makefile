@@ -58,12 +58,7 @@ help:
 	@echo "make ps STACK=name                Show stack status"
 	@echo "make check STACK=name             Validate Compose configuration and show status"
 	@echo "make status                       Show all Docker containers"
-	@echo "make vllm-model MODEL=name        Switch the active vLLM model"
-	@echo "make vllm-sync                    Enforce the OpenCode-preferred model (stop all others)"
-	@echo "make vllm-status                  Show running/awake vLLM models (read-only)"
-	@echo "make vllm-model list              List available vLLM models"
-	@echo "make vllm-model current           Show the current vLLM model"
-	@echo "make ai-preflight                 Validate the vLLM/OpenCode inference baseline"
+	@echo "make ai-preflight                 Validate the NInfer/OpenCode inference baseline"
 	@echo "make mcp-preflight                Validate all host-only MCP endpoints"
 	@echo "make secrets-check                Verify Infisical integration"
 	@echo "make secrets-plan                 List keys still to supply / emit templates"
@@ -269,7 +264,7 @@ secrets-injection-check:
 # Glasswing platform-wide lifecycle management
 # --------------------------------------------------
 
-.PHONY: list-stacks restart-all vllm-model vllm-sync vllm-status list current ai-preflight
+.PHONY: list-stacks restart-all ai-preflight
 
 # Discover all independently managed Compose projects.
 STACKS := $(patsubst stacks/%/compose.yaml,%,$(wildcard stacks/*/compose.yaml))
@@ -295,9 +290,9 @@ restart-all: netcheck
 	$(MAKE) --no-print-directory up STACK=tei || exit 1; \
 	logdir=$$(mktemp -d); \
 	echo ""; \
-	echo "[INFO] Reconciling $(words $(filter-out infisical ninfer vllm tei comfyui,$(STACKS))) stacks, $(JOBS) at a time"; \
+	echo "[INFO] Reconciling $(words $(filter-out infisical ninfer tei comfyui,$(STACKS))) stacks, $(JOBS) at a time"; \
 	running=0; \
-	for stack in $(filter-out infisical ninfer vllm tei comfyui,$(STACKS)); do \
+	for stack in $(filter-out infisical ninfer tei comfyui,$(STACKS)); do \
 	  echo "[INFO] Deploying $$stack"; \
 	  ( \
 	    if $(MAKE) --no-print-directory up STACK=$$stack >"$$logdir/$$stack.log" 2>&1; then \
@@ -324,42 +319,12 @@ restart-all: netcheck
 
 
 # --------------------------------------------------
-# Pathfinder local inference baseline (vLLM)
+# Pathfinder local inference baseline (NInfer)
 # --------------------------------------------------
 
-VLLM_REGISTRY ?= stacks/vllm/model-registry.yaml
-VLLM_SWITCH ?= stacks/vllm/switch-model.sh
-VLLM_RECONCILE ?= stacks/vllm/reconcile-model.sh
-
-# Switch the active vLLM model.
-# Usage: make vllm-model MODEL=qwen3.6
-#        make vllm-model list
-#        make vllm-model current
-vllm-model:
-	@arg="$(MODEL)$(filter-out vllm-model,$(MAKECMDGOALS))"; \
-	if [ -z "$$arg" ]; then \
-	  echo "Usage: make vllm-model MODEL=<name>"; \
-	  echo "Available models:"; \
-	  ./$(VLLM_SWITCH) list; \
-	  exit 1; \
-	fi; \
-	./$(VLLM_SWITCH) $$arg
-
-# Enforce the one-model invariant against the OpenCode preference.
-# Runs on every `make up STACK=vllm` via post-up.sh as well.
-vllm-sync:
-	@./$(VLLM_RECONCILE)
-
-# Show which vLLM containers are running vs awake, without changing anything.
-vllm-status:
-	@./$(VLLM_RECONCILE) --status
-
-# Consumed by `make vllm-model list|current`; do nothing on their own.
-list current:
-	@:
-
 ai-preflight:
-	@./scripts/ai-preflight.sh --opencode
+	@./scripts/with-infisical.sh /ninfer stacks/ninfer/secrets.list -- \
+	  ./scripts/ai-preflight.sh --opencode
 
 mcp-preflight:
 	@status=0; \
@@ -380,10 +345,10 @@ gpu-comfyui:
 	@$(MAKE) --no-print-directory up STACK=comfyui-gate
 	@$(MAKE) --no-print-directory up STACK=comfyui
 
-gpu-vllm:
-	@echo "[INFO] Switching GPU to vLLM (evicting ComfyUI)..."
-	@./scripts/gpu-mode.sh vllm
-	@$(MAKE) --no-print-directory up STACK=vllm
+gpu-ninfer:
+	@echo "[INFO] Switching GPU to NInfer (evicting ComfyUI)..."
+	@./scripts/gpu-mode.sh ninfer
+	@$(MAKE) --no-print-directory up STACK=ninfer
 
 gpu-status:
 	@./scripts/gpu-mode.sh status
@@ -418,8 +383,9 @@ situation:
 	    -e OPENOBSERVE_EMAIL="$$ZO_ROOT_USER_EMAIL" \
 	    -e OPENOBSERVE_PASSWORD="$$ZO_ROOT_USER_PASSWORD" \
 	    -e TZ="$$GLASSWING_TZ" \
-	    -e VLLM_URL="http://glasswing-vllm-qwen38:8000" \
-	    -e VLLM_MODEL="qwen3.8-opencode" \
+	    -e NINFER_URL="http://glasswing-ninfer:8080" \
+	    -e NINFER_MODEL="qwen3.8-27b" \
+	    -e NINFER_API_KEY \
 	    -e KUMA_URL="http://glasswing-uptime-kuma:3001" \
 	    -e BESZEL_URL="http://glasswing-beszel:8090" \
 	    -e OPENOBSERVE_URL="http://glasswing-openobserve:5080" \
@@ -483,7 +449,7 @@ release-status-updates:
 release-bump:
 	@if [ -z "$(RELEASE_TAG)" ]; then \
 	  echo "Usage: make release-bump STACK=name TAG=version"; \
-	  echo "Example: make release-bump STACK=vllm TAG=0.10.0"; \
+	  echo "Example: make release-bump STACK=ninfer TAG=0.10.0"; \
 	  exit 1; \
 	fi
 	@./scripts/release-manifest.sh bump $(STACK) $(RELEASE_TAG)
