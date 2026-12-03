@@ -14,7 +14,7 @@ services:
     init: true
 
     # Host networking so DAGs can reach other services on localhost
-    # (e.g. OpenObserve :3018, vLLM :3043) and the coordinator
+    # (e.g. OpenObserve :3018, NInfer :18080) and the coordinator
     # doesn't advertise an unreachable container IP.
     network_mode: host
 

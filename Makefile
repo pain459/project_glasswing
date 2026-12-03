@@ -336,11 +336,11 @@ mcp-preflight:
 
 
 # --------------------------------------------------
-# GPU arbitration: ComfyUI and vLLM share the RTX 4090
+# GPU arbitration: ComfyUI and NInfer share the RTX 4090
 # --------------------------------------------------
 
 gpu-comfyui:
-	@echo "[INFO] Switching GPU to ComfyUI (sleeping vLLM)..."
+	@echo "[INFO] Switching GPU to ComfyUI (stopping NInfer)..."
 	@./scripts/gpu-mode.sh comfyui
 	@$(MAKE) --no-print-directory up STACK=comfyui-gate
 	@$(MAKE) --no-print-directory up STACK=comfyui

@@ -1,6 +1,6 @@
 # TEI — Text Embeddings Inference (replaces Ollama for embeddings).
 #
-# CPU-based: zero GPU contention with vLLM/ComfyUI. Always running.
+# CPU-based: zero GPU contention with NInfer/ComfyUI. Always running.
 # Serves nomic-embed-text-v1.5 for Open Notebook and AnythingLLM.
 #
 # Port: 3046
