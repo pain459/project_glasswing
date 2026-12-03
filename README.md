@@ -68,7 +68,7 @@ Makefile           Stack lifecycle, secrets checks, backup targets
 ### Prerequisites
 
 - Ubuntu server with Docker Engine and the Compose plugin
-- NVIDIA driver and container toolkit if you want GPU workloads (vLLM, ComfyUI, Plex transcoding)
+- NVIDIA driver and container toolkit if you want GPU workloads (NInfer, Plex transcoding)
 - Mounted storage for models, media, and the backup disk
 - An Infisical instance (the `infisical` stack provides one)
 
@@ -189,7 +189,7 @@ make restart-all
 | `make check STACK=name` | Validate Compose config, then show status |
 | `make status` | Show every running container |
 | `make list-stacks` | List discovered stacks |
-| `make gpu-ninfer` | Evict ComfyUI, wake NInfer (models resume natively) |
+| `make gpu-ninfer` | Ensure NInfer owns the GPU |
 | `make ai-preflight` | Validate the NInfer/OpenCode inference baseline |
 | `make mcp-preflight` | Complete an MCP handshake and list tools on all three host-only endpoints |
 | `make doctor` | Preflight host IP, Docker pool headroom, port collisions, hardcoded IPs, orphan networks, restart loops, Infisical |

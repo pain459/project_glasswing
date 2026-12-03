@@ -290,9 +290,9 @@ restart-all: netcheck
 	$(MAKE) --no-print-directory up STACK=tei || exit 1; \
 	logdir=$$(mktemp -d); \
 	echo ""; \
-	echo "[INFO] Reconciling $(words $(filter-out infisical ninfer tei comfyui,$(STACKS))) stacks, $(JOBS) at a time"; \
+	echo "[INFO] Reconciling $(words $(filter-out infisical ninfer tei,$(STACKS))) stacks, $(JOBS) at a time"; \
 	running=0; \
-	for stack in $(filter-out infisical ninfer tei comfyui,$(STACKS)); do \
+	for stack in $(filter-out infisical ninfer tei,$(STACKS)); do \
 	  echo "[INFO] Deploying $$stack"; \
 	  ( \
 	    if $(MAKE) --no-print-directory up STACK=$$stack >"$$logdir/$$stack.log" 2>&1; then \
@@ -336,18 +336,11 @@ mcp-preflight:
 
 
 # --------------------------------------------------
-# GPU arbitration: ComfyUI and NInfer share the RTX 4090
+# GPU: NInfer owns the RTX 4090 (ComfyUI removed)
 # --------------------------------------------------
 
-gpu-comfyui:
-	@echo "[INFO] Switching GPU to ComfyUI (stopping NInfer)..."
-	@./scripts/gpu-mode.sh comfyui
-	@$(MAKE) --no-print-directory up STACK=comfyui-gate
-	@$(MAKE) --no-print-directory up STACK=comfyui
-
 gpu-ninfer:
-	@echo "[INFO] Switching GPU to NInfer (evicting ComfyUI)..."
-	@./scripts/gpu-mode.sh ninfer
+	@echo "[INFO] Ensuring NInfer owns the GPU..."
 	@$(MAKE) --no-print-directory up STACK=ninfer
 
 gpu-status:

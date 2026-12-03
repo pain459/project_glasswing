@@ -60,8 +60,10 @@ Use OpenCode model `ninfer/qwen3.8-27b` or `ninfer/qwen3.6-27b`. No OpenCode res
 
 API requests require bearer or `x-api-key` authentication with `NINFER_API_KEY`. `/health` remains lightweight and does not wake a suspended model.
 
-## ComfyUI coexistence
+## GPU ownership
 
-Keep NInfer running. Before ComfyUI, suspend idle NInfer models and verify GPU memory release. While ComfyUI owns the GPU, queue or reject NInfer requests safely. After ComfyUI releases GPU, allow native NInfer recovery. Do not restart NInfer or ComfyUI for normal transitions.
+NInfer is the sole GPU workload on the RTX 4090. Its native router suspends idle
+models in place (no container restarts) and resumes them on the next request.
+`scripts/gpu-mode.sh status` reports GPU and NInfer state.
 
 Runtime validation is pending until executed; no performance claim is made here.

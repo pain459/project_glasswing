@@ -48,8 +48,6 @@ Host IP: `192.168.68.62` (from `GLASSWING_HOST_IP`, else `stacks/infisical/.env`
 | `virtualtabletop` | `virtualtabletop` | http://192.168.68.62:3039 | 8272/tcp | glasswing | LAN |
 | `parlour` | `parlour` | http://192.168.68.62:3040 | 3000/tcp | glasswing | LAN |
 | `open-webui` | `open-webui` | http://192.168.68.62:3041 | 8080/tcp | glasswing | LAN |
-| `comfyui-gate` | `comfyui-gate` | http://192.168.68.62:3042 | 80/tcp | glasswing | LAN |
-| `ninfer` | `ninfer` | http://192.168.68.62:18080 | 8080/tcp | glasswing | LAN |
 | `tei` | `tei` | http://192.168.68.62:3046 | 80/tcp | glasswing | LAN |
 | `steel` | `steel` | http://192.168.68.62:3100 | 3000/tcp | glasswing | LAN |
 | `otel-collector` | `otel-collector` | http://192.168.68.62:4318 | 4318/tcp | glasswing | LAN |
@@ -58,7 +56,7 @@ Host IP: `192.168.68.62` (from `GLASSWING_HOST_IP`, else `stacks/infisical/.env`
 | `sky` | `web` | http://192.168.68.62:5088 | 3000/tcp | internal+glasswing | LAN |
 | `atlas` | `frontend` | http://192.168.68.62:5090 | 80/tcp | internal+glasswing | LAN |
 | `postgres` | `postgres` | postgres://192.168.68.62:5432 | 5432/tcp | glasswing | LAN |
-| `open-notebook-mcp` | `open-notebook-mcp` | http://127.0.0.1:8001 | 8000/tcp | glasswing | host-only |
+| `open-notebook-mcp` | `open-notebook-mcp` | http://192.168.68.62:8001 | 8000/tcp | glasswing | LAN |
 | `steel-mcp` | `steel-mcp` | http://127.0.0.1:8002 | 8000/tcp | glasswing | host-only |
 | `rea-mcp` | `rea-mcp` | http://127.0.0.1:8003 | 8000/tcp | glasswing | host-only |
 | `sequential-thinking-mcp` | `sequential-thinking-mcp` | http://127.0.0.1:8004 | 8000/tcp | glasswing | host-only |
@@ -68,7 +66,7 @@ Host IP: `192.168.68.62` (from `GLASSWING_HOST_IP`, else `stacks/infisical/.env`
 | `open-notebook` | `open_notebook` | http://192.168.68.62:8502 | 8502/tcp | internal+glasswing | LAN |
 | `vector` | `vector` | http://192.168.68.62:8686 | 8686/tcp | glasswing | LAN |
 | `jupyterlab` | `jupyterlab` | http://192.168.68.62:8889 | 8888/tcp | glasswing | LAN |
-| `serena` | `serena` | http://127.0.0.1:9121 | 9121/tcp | glasswing | host-only |
+| `serena` | `serena` | http://192.168.68.62:9121 | 9121/tcp | glasswing | LAN |
 | `steel` | `steel` | http://192.168.68.62:9223 | 9223/tcp | glasswing | LAN |
 | `portainer` | `portainer` | https://192.168.68.62:9443 | 9443/tcp | glasswing | LAN |
 | `otel-collector` | `otel-collector` | http://192.168.68.62:13133 | 13133/tcp | glasswing | LAN |
