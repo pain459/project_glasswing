@@ -23,8 +23,6 @@ services:
       NVIDIA_DRIVER_CAPABILITIES: compute,utility
       HF_HOME: /cache/huggingface
       NINFER_API_KEY: ${NINFER_API_KEY:?NINFER_API_KEY is required}
-      NINFER_PRIMARY_MODEL: ${NINFER_PRIMARY_MODEL:-qwen3.8-27b}
-      NINFER_BACKUP_MODEL: ${NINFER_BACKUP_MODEL:-qwen3.6-27b}
     command:
       - serve
       - --config

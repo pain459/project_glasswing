@@ -2,13 +2,13 @@
 # Restore the tracked OpenCode config onto a host, with guidance.
 #
 # This script COPIES the sanitized repository config into place. It never
-# creates a symlink. Any existing config is backed up first. The LiteLLM key
-# is prompted for without echo and is written only to the host config (0600);
-# it is never stored in the repository.
+# creates a symlink. Any existing config is backed up first. The NInfer API
+# key is prompted for without echo and is written only to the host config
+# (0600); it is never stored in the repository.
 #
 # Usage:
 #   ./scripts/restore-opencode-config.sh
-#   LITELLM_MASTER_KEY='...' FORCE=1 ./scripts/restore-opencode-config.sh
+#   NINFER_API_KEY='...' FORCE=1 ./scripts/restore-opencode-config.sh
 #   OPENCODE_TARGET=/path/to/opencode.json ./scripts/restore-opencode-config.sh
 set -euo pipefail
 
@@ -26,7 +26,7 @@ say "This will:"
 say "  1. Copy $TRACKED"
 say "     to   $TARGET"
 say "  2. Back up any existing file first"
-say "  3. Ask for the LiteLLM master key (not echoed, never written to the repo)"
+say "  3. Ask for the NInfer API key (not echoed, never written to the repo)"
 say "  4. Set mode 0600 and validate the JSON"
 say ""
 
@@ -47,16 +47,16 @@ if [[ -e "$TARGET" ]]; then
 fi
 
 KEY_SOURCE=""
-if [[ -n "${LITELLM_MASTER_KEY:-}" ]]; then
+if [[ -n "${NINFER_API_KEY:-}" ]]; then
   KEY_SOURCE="environment"
-  key="$LITELLM_MASTER_KEY"
+  key="$NINFER_API_KEY"
 else
-  read -r -s -p "LiteLLM master key (Enter to keep the placeholder): " key
+  read -r -s -p "NInfer API key (Enter to keep the placeholder): " key
   echo
   KEY_SOURCE="prompt"
 fi
 
-export LITELLM_MASTER_KEY="$key"
+export NINFER_API_KEY="$key"
 
 python3 - "$TRACKED" "$TARGET" "$KEY_SOURCE" <<'PY'
 import json
@@ -68,8 +68,8 @@ from pathlib import Path
 tracked = Path(sys.argv[1])
 target = Path(sys.argv[2])
 key_source = sys.argv[3]
-key = os.environ.get("LITELLM_MASTER_KEY", "")
-placeholder = "sk-litellm-glasswing-REPLACE_WITH_LITELLM_MASTER_KEY"
+key = os.environ.get("NINFER_API_KEY", "")
+placeholder = "REPLACE_WITH_NINFER_API_KEY"
 
 with tracked.open(encoding="utf-8") as fh:
     data = json.load(fh)
@@ -113,7 +113,7 @@ if replaced:
 elif key:
     print(f"[restore] installed {target} (key supplied via {key_source}; no placeholder found)")
 else:
-    print(f"[restore] installed {target} with PLACEHOLDER - replace it before using LiteLLM")
+    print(f"[restore] installed {target} with PLACEHOLDER - replace it before using NInfer")
 print("[restore] mode 0600, JSON valid, no symlink created.")
 PY
 

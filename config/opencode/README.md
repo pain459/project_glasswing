@@ -2,13 +2,13 @@
 
 `opencode.example.json` is a **sanitized copy** of the active host config at
 `~/.config/opencode/opencode.json`. It is checked into git so the model IDs,
-context limits, MCP endpoints, and LiteLLM wiring are reviewable and restorable.
+context limits, MCP endpoints, and NInfer wiring are reviewable and restorable.
 
 It is deliberately not a symlink, and it must never contain a real API key.
-The LiteLLM key is stored as:
+The NInfer API key is stored as:
 
 ```
-sk-litellm-glasswing-REPLACE_WITH_LITELLM_MASTER_KEY
+REPLACE_WITH_NINFER_API_KEY
 ```
 
 ## Refresh the snapshot
@@ -39,11 +39,11 @@ The restore script:
 
 - copies the tracked snapshot to `OPENCODE_TARGET` (default `~/.config/opencode/opencode.json`)
 - backs up an existing config first
-- prompts for the LiteLLM master key **without echo**, or accepts `LITELLM_MASTER_KEY`
+- prompts for the NInfer API key **without echo**, or accepts `NINFER_API_KEY`
 - writes only the host file with mode `0600`; the key never enters the repo
 - validates the JSON and prints the next steps
 
-Set `FORCE=1` to skip the overwrite prompt. Set `LITELLM_MASTER_KEY` to supply
+Set `FORCE=1` to skip the overwrite prompt. Set `NINFER_API_KEY` to supply
 the key non-interactively.
 
 ## What is tracked where
