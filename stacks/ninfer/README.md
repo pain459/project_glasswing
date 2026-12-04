@@ -52,9 +52,42 @@ Artifacts are downloaded only as a maintenance operation, pinned by revision, ve
 
 ## Model selection
 
-Use OpenCode model `ninfer/qwen3.8-27b` or `ninfer/qwen3.6-27b`. No OpenCode restart, container restart, manual GPU release, or lifecycle script is required.
+Use OpenCode model `litellm/qwen3.8-27b`, `litellm/qwen3.6-27b`, or
+`litellm/qwen4-35b-a3b`. No OpenCode restart, container restart, manual GPU
+release, or lifecycle script is required.
 
-For the opt-in model use `litellm/qwen4-35b-a3b` (the direct `ninfer` provider points at the 27B service).
+### Automatic model switching (on-demand)
+
+A global OpenCode plugin (`~/.config/opencode/plugins/ninfer-autoswitch.ts`)
+hooks model selection on the `litellm` provider. When you select a model, the
+plugin runs `make ninfer-model MODEL=<id>` in the repo root, which invokes
+`stacks/ninfer/reconcile-model.sh`. The script:
+
+1. Probes the target's `/health` on the LAN IP.
+2. If healthy, no-ops (<1 s).
+3. If not, stops the other NInfer container (exclusivity), starts the target
+   (qwen4 via `--profile qwen4`), waits for `/health`, and verifies exactly
+   one NInfer container is running.
+
+27B ↔ 27B switching is handled natively by NInfer's `model-suspend`; only
+cross-service switches (27B ↔ qwen4) trigger a container handoff. The plugin
+awaits the reconcile before OpenCode dispatches the request. LiteLLM's retry
+window (`num_retries=16` × `retry_after=8 s` ≈ 128 s) spans the qwen4 cold
+start (~100 s) as a safety net.
+
+**No resident process.** The reconcile runs only when you select a model.
+
+### Manual fallback
+
+```bash
+make ninfer-model MODEL=qwen3.8-27b   # switch to 27B service
+make ninfer-model MODEL=qwen4-35b-a3b # switch to qwen4 service
+make ninfer-status                     # show which container is up + health
+```
+
+The direct `ninfer/` provider (qwen3.8-27b / qwen3.6-27b via `:18080`) is
+available as a fallback but is not covered by the autoswitch plugin; use
+`litellm/` for automatic switching.
 
 ## Opt-in Qwen4 service
 
