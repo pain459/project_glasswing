@@ -39,6 +39,7 @@ export DOCKER_GID := $(shell stat -c '%g' /var/run/docker.sock 2>/dev/null)
 .PHONY: help up down restart rebuild update logs ps check infisical homepage core status \
         secrets-check secrets-injection-check secrets-plan network netcheck docker-pool doctor access access-check \
         certificates certificates-check mcp-preflight situation \
+        gpu-ninfer gpu-status ninfer-model ninfer-status \
         release-status release-bump release-apply release-rollback release-diff release-history release-sync \
         release-build release-bundle release-deploy release-list release-cleanup \
 
@@ -345,6 +346,18 @@ gpu-ninfer:
 
 gpu-status:
 	@./scripts/gpu-mode.sh status
+
+# Switch the active NInfer model. Stops the non-target container, starts the
+# target, health-gates on the LAN IP, and verifies exactly one NInfer
+# container is running. Idempotent: no-op if the target is already healthy.
+# Invoked by the global OpenCode plugin (ninfer-autoswitch) on model select.
+ninfer-model:
+	@test -n "$(MODEL)" || { echo "[FAIL] Usage: make ninfer-model MODEL=<qwen3.8-27b|qwen3.6-27b|qwen4-35b-a3b>"; exit 2; }
+	@./stacks/ninfer/reconcile-model.sh $(MODEL)
+
+# Show which NInfer container is running and its health.
+ninfer-status:
+	@./stacks/ninfer/reconcile-model.sh --status
 
 
 # --------------------------------------------------
