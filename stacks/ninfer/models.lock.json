@@ -8,6 +8,18 @@
     "cuda_architecture": "sm_89",
     "automatic_update": false
   },
+  "qwen4_profile_runtime": {
+    "name": "ninfer-qwen4",
+    "version": "dev/qwen4-dense",
+    "upstream_commit": "799b3c74ca9bb125f99821d7cb8b9ad816d487c5",
+    "image": "ninfer-qwen4",
+    "image_digest": "sha256:f0f8768f1a24fa1b381eac2a3969496e8c7d58e63badf715c28739b9c2790c11",
+    "cuda_architecture": "sm_89",
+    "profiles": [
+      "qwen4"
+    ],
+    "note": "Locally built image; not published to a registry. Not started by default."
+  },
   "models": [
     {
       "role": "primary",
@@ -48,6 +60,30 @@
       "mtp": true,
       "dflash2": false,
       "local_path": "/mnt/storage/ninfer/models/qwen3.6-27b/qwen3_6_27b.ninfer"
+    },
+    {
+      "role": "experimental",
+      "model_id": "qwen4-35b-a3b",
+      "name": "Qwen4-35B-A3B (MTP)",
+      "artifact_repository": null,
+      "artifact_revision": null,
+      "artifact_filename": "qwen4_35b_a3b_mtp.ninfer",
+      "artifact_format": "ninfer-v3",
+      "artifact_bytes": 43047399168,
+      "artifact_sha256": "45822b41ff99b35641ea4e051e5ef73b28145b8b2177035a9542e46090d538f7",
+      "base_model_repository": "Qwen/Qwen4-35B-A3B",
+      "base_model_revision": "849378c8db0d4537b7c6731738147378729d8920",
+      "quantization": "groupwise-int",
+      "license": "apache-2.0",
+      "mtp": true,
+      "dflash2": false,
+      "local_path": "/mnt/storage/ninfer/models/qwen4-35b-a3b/qwen4_35b_a3b_mtp.ninfer",
+      "spec": "mtp",
+      "draft_tokens": 2,
+      "max_context": 262144,
+      "expert_cache_mib": 14336,
+      "service": "ninfer-qwen4",
+      "compose_profile": "qwen4"
     }
   ]
 }

@@ -31,3 +31,12 @@
 # - Runbook - project_glasswing - Switch Serena Active Project (note:vy6enywq6eprzafiea5u)
 # - Fix - project_glasswing - Serena 'No Active Project' on Startup (note:d0nz2qh8czn2hf0fbv5i)
 # - Ref - project_glasswing - CI/CD and Operations (note:6ib4vaglp2mk511z0vhb)
+
+# NInfer Qwen4-35B-A3B (2026-12-04, main 7eb5843; UNCOMMITTED opt-in service ninfer-qwen4 profile qwen4; 27B pinned; never both at once):
+# - Decision - project_glasswing - Qwen4-35B-A3B MTP Width 2 (note:2bfvgjysbhqeew694upj) <- MTP width2 256K; plain 71/71.6 -> 90.2/107.9 tok/s @21440MiB; lossless
+# - Decision - project_glasswing - Qwen4-35B-A3B DFlash2 Not Usable (note:8ghrv1z4aaro082wlc1g) <- DFlash2 blocked: engine 32/8+Q4_0 vs drafter 16/2+Q8_0; no kernel patch; MTP instead
+# - Session - 2026-12-04 - Qwen4 MTP integration (note:fm69snig0ds4m7n538kp); retired checkpoint note:kbbu4z4ck61fzlx25k00 (superseded)
+# Qwen4 LIVE (2026-12-04): ninfer-qwen4 RUNNING profile qwen4 on 192.168.68.62:18081; 27B stopped; NEVER run both on one GPU; litellm restarted; opencode live config has litellm/qwen4-35b-a3b; HF private backup kumarrav3053/qwen4-35b-a3b-ninfer (uploading); no secrets in notes.
+# HF backup COMPLETE: kumarrav3053/qwen4-35b-a3b-ninfer (PUBLIC) = qwen4_35b_a3b_mtp.ninfer only; sha256 45822b41ff99b35641ea4e051e5ef73b28145b8b2177035a9542e46090d538f7; size 43047399168; commit 6a2da75da2ed3109e49979aee5ab2a50daef2b12; no secrets.
+# Repo PUBLIC + model card updated (commit 4bbde70a): https://huggingface.co/kumarrav3053/qwen4-35b-a3b-ninfer ; only qwen4_35b_a3b_mtp.ninfer + README; sha256 45822b41...d538f7; no secrets.
+# save-this protocol (2026-12-04): +Code Map - project_glasswing - NInfer Qwen4 MTP Integration (note:wsmhbgih2ge8hcjv5gt5); +Ref - project_glasswing - Comprehensive Configuration Properties and Pod Overrides (note:ptadoz7d2mx76urrrpom); +Runbook - project_glasswing - Build, Test, Run (note:sisduqugebu3qk4jeo1a, unverified); DFlash2 note updated (RadixArk original IS safetensors BF16 vs foobarbif Q8_0 GGUF; still 16/2+Q4_0 blocked); uncensored base dropped.

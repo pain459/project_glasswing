@@ -48,6 +48,60 @@ services:
     networks:
       - glasswing
 
+  # ── Opt-in Qwen4-35B-A3B service ────────────────────────────────
+  # Started only with `--profile qwen4`. Never run both NInfer services
+  # at once: the RTX 4090 has room for one resident model.
+  ninfer-qwen4:
+    extends:
+      file: ../base.yaml
+      service: hardened
+    image: ${NINFER_QWEN4_IMAGE:-ninfer-qwen4@sha256:f0f8768f1a24fa1b381eac2a3969496e8c7d58e63badf715c28739b9c2790c11}
+    container_name: glasswing-ninfer-qwen4
+    restart: "no"
+    profiles:
+      - qwen4
+    gpus: all
+    stop_grace_period: 30s
+    ports:
+      - "${NINFER_QWEN4_BIND_IP:-${GLASSWING_HOST_IP}}:${NINFER_QWEN4_PORT:-18081}:8080"
+    volumes:
+      - ${NINFER_MODEL_DIR:-/mnt/storage/ninfer/models}:/models:ro
+      - ./config-qwen4:/config:ro
+      - /srv/glasswing/ninfer/cache-qwen4:/cache
+    ulimits:
+      memlock: -1
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      HF_HOME: /cache/huggingface
+      NINFER_API_KEY: ${NINFER_API_KEY:?NINFER_API_KEY is required}
+      # Locally built sm89-only image; every validated run set this explicitly.
+      NINFER_IMAGE_ARCH: sm89
+    command:
+      - serve
+      - --config
+      - /config/ninfer.ini
+      - --models-preset
+      - /config/models.ini
+      - --api-key
+      - ${NINFER_API_KEY}
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -fsS
+        - http://127.0.0.1:8080/health
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    labels:
+      com.glasswing.service: ninfer-qwen4
+      com.glasswing.inference-engine: ninfer
+      com.glasswing.user-facing-models: "1"
+    networks:
+      - glasswing
+
 networks:
   glasswing:
     external: true

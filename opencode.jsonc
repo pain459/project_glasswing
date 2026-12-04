@@ -44,6 +44,13 @@
             "context": 128000,
             "output": 8192
           }
+        },
+        "qwen4-35b-a3b": {
+          "name": "Qwen4 - Experimental (opt-in service)",
+          "limit": {
+            "context": 262144,
+            "output": 8192
+          }
         }
       }
     }
