@@ -9,14 +9,14 @@
       },
       "models": {
         "qwen3.8-27b": {
-          "name": "Qwen - Performance",
+          "name": "Qwen 3.8 27B (direct)",
           "limit": {
             "context": 128000,
             "output": 8192
           }
         },
         "qwen3.6-27b": {
-          "name": "Qwen - Backup",
+          "name": "Qwen 3.6 27B (direct)",
           "limit": {
             "context": 128000,
             "output": 8192
@@ -32,21 +32,21 @@
       },
       "models": {
         "qwen3.8-27b": {
-          "name": "Qwen - Performance (tracked)",
+          "name": "Qwen 3.8 27B",
           "limit": {
             "context": 128000,
             "output": 8192
           }
         },
         "qwen3.6-27b": {
-          "name": "Qwen - Backup (tracked)",
+          "name": "Qwen 3.6 27B",
           "limit": {
             "context": 128000,
             "output": 8192
           }
         },
         "qwen4-35b-a3b": {
-          "name": "Qwen4 - Experimental (opt-in service)",
+          "name": "Qwen4 35B MoE",
           "limit": {
             "context": 262144,
             "output": 8192
