@@ -43,3 +43,14 @@
 # NInfer autoswitch (2026-12-04, main 0d78afa; committed): on-demand model switching via global OpenCode plugin + reconcile-model.sh; no resident process; exclusivity invariant (1 container); no-op guard requires healthy+model-served+other-not-running; /health != model state; with-infisical stdout gotcha; LAN IP probe; 27B<->27B native suspend; cross-service handoff; verified end-to-end (no-op, 27B->qwen4, qwen4->27B); live decode 149-286 tok/s.
 # - Code Map - project_glasswing - NInfer Autoswitch Plugin and Reconcile Script (note:ar77r4nl3y69mbc65kl6)
 # - Runbook - project_glasswing - Build, Test, Run (note:sisduqugebu3qk4jeo1a) updated with ninfer-model/ninfer-status
+#
+# Qwen4 UD-IQ4_XS THIRD PROFILE (2026-12-05, main 07fa48f; COMMITTED; LIVE; now the DEFAULT model):
+# - Gotcha - project_glasswing - NInfer UD-IQ4_XS Profile Startup Traps (note:slmf06yysy8aes5yzouh) <- READ FIRST: 3 traps (no NINFER_IMAGE_ARCH on GHCR image; load-on-startup required per preset model; expert-cache-mib must be explicit not auto)
+# - Ref - project_glasswing - Qwen4 UD-IQ4_XS Benchmark Results vs 43GB Baseline (note:93xspmrigupmd7lz0zne) <- 210-225 tok/s vs 87-103 (~2.4x); TTFT 60-107ms; loads 9.7s @262144
+# - Code Map - project_glasswing - NInfer Three-Container Model Switching (note:4ghhuwj6m66njtfzu20d) <- supersedes the two-container map; ALL_CONTAINERS/stop_others; LiteLLM needs restart; plugin NINFER_MODELS is OUTSIDE the repo
+# - Decision - project_glasswing - Qwen4 UD Profile Uses MTP Width 2, DFlash2 Deferred (note:epx43sz0sajutie6qelm) <- DFlash2 a wash at 261666; device expert residency is the top remaining experiment (+17% upstream, unproven)
+# - Session - 2026-12-05 - Qwen4 UD-IQ4_XS Profile Live and Benchmarked (note:f0swcsz1u7sn7uz92gq0); retired checkpoint note:1jaxus9buqd2asc3xv2z (superseded)
+# TOPOLOGY: glasswing-ninfer(:18080,27B) / glasswing-ninfer-qwen4(:18081,43GB,profile qwen4) / glasswing-ninfer-qwen4ud(:18082,21.6GB UD,profile qwen4ud). ONE at a time on the RTX 4090.
+# DEFAULT MODEL: ~/.config/opencode/opencode.json -> litellm/qwen4-35b-a3b-ud (host config, NOT git-tracked).
+# UNTRACKED LOOSE END: ~/.config/opencode/plugins/ninfer-autoswitch.ts needs qwen4-35b-a3b-ud in NINFER_MODELS; if that host config is reinstalled, autoswitch silently breaks for UD (symptom: LiteLLM "Invalid model name").
+# ROLLBACK: docker compose -f stacks/ninfer/compose.yaml --profile qwen4 start ninfer-qwen4
