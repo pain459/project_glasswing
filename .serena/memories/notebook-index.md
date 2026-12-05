@@ -54,3 +54,9 @@
 # DEFAULT MODEL: ~/.config/opencode/opencode.json -> litellm/qwen4-35b-a3b-ud (host config, NOT git-tracked).
 # UNTRACKED LOOSE END: ~/.config/opencode/plugins/ninfer-autoswitch.ts needs qwen4-35b-a3b-ud in NINFER_MODELS; if that host config is reinstalled, autoswitch silently breaks for UD (symptom: LiteLLM "Invalid model name").
 # ROLLBACK: docker compose -f stacks/ninfer/compose.yaml --profile qwen4 start ninfer-qwen4
+#
+# PROVIDER SIMPLIFICATION (2026-12-05, main 2998281; pushed): the direct `ninfer` OpenCode provider is REMOVED. LiteLLM is the ONLY path to a NInfer model.
+# - Decision - project_glasswing - LiteLLM Is the Only Provider Path to NInfer (note:jnuogqgmjessa534e179) <- why; what was NOT removed and why (LiteLLM carries spend ledger + the 128s retry window that spans NInfer's 30-60s model switch)
+# - Ref - project_glasswing - HF_TOKEN and NInfer Artifact Download Path (note:nnrpu0ppac1l6u1pfbcr) <- HF_TOKEN at Infisical /ninfer; Infisical API gotchas (v3 create needs workspaceId; /api/v4/secrets/raw ignores secretKey)
+# GOTCHA: repo opencode.jsonc and host ~/.config/opencode/opencode.json DRIFT independently. Host had the UD default but not the UD model definition. Check both when adding a model.
+# Plugin copies: config/opencode/plugins/ninfer-autoswitch.ts (tracked) and ~/.config/opencode/plugins/ (executes). Update BOTH.
