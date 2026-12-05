@@ -50,7 +50,7 @@ fi
 PORT_27B="${NINFER_PORT:-18080}"
 PORT_QWEN4="${NINFER_QWEN4_PORT:-18081}"
 PORT_QWEN4UD="${NINFER_QWEN4UD_PORT:-18082}"
-PORT_INKLING2="${NINFER_INKLING2_PORT:-}"
+PORT_INKLING2="${NINFER_INKLING2_PORT:-18083}"
 
 # Every NInfer container, in a fixed order. Exclusivity means exactly one of
 # these is running at any time.
@@ -154,7 +154,7 @@ if [[ "$MODEL_ID" == "--status" ]]; then
   for c in "${ALL_CONTAINERS[@]}"; do
     printf "%-28s %s\n" "$c" "$(container_state "$c")"
   done
-  for pair in "glasswing-ninfer:$PORT_27B" "glasswing-ninfer-qwen4:$PORT_QWEN4" "glasswing-ninfer-qwen4ud:$PORT_QWEN4UD"; do
+  for pair in "glasswing-ninfer:$PORT_27B" "glasswing-ninfer-qwen4:$PORT_QWEN4" "glasswing-ninfer-qwen4ud:$PORT_QWEN4UD" "glasswing-ninfer-inkling2:$PORT_INKLING2"; do
     c="${pair%%:*}"; p="${pair##*:}"
     if probe_health "http://${HOST_IP}:${p}/health"; then
       printf "  health :%s  UP\n" "$p"

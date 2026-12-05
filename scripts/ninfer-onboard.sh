@@ -264,9 +264,9 @@ ok "wrote $CONFIG_DIR/models.ini"
 SUFFIX="$(tr '[:lower:]' '[:upper:]' <<<"${SERVICE#ninfer-}" | tr '-' '_')"
 [[ -n "$SUFFIX" ]] || fail "could not derive an env-var suffix from service: $SERVICE"
 
-python3 - "$COMPOSE_FILE" "$SERVICE" "$CONTAINER" "$PROFILE" "$IMAGE" "$SUFFIX" <<'PY'
+python3 - "$COMPOSE_FILE" "$SERVICE" "$CONTAINER" "$PROFILE" "$IMAGE" "$SUFFIX" "$PORT" <<'PY'
 import sys, re
-path, service, container, profile, image, svc_upper = sys.argv[1:7]
+path, service, container, profile, image, svc_upper, port = sys.argv[1:8]
 text = open(path).read()
 
 block = f"""
@@ -285,7 +285,7 @@ block = f"""
     gpus: all
     stop_grace_period: 30s
     ports:
-      - "${{NINFER_{svc_upper}_BIND_IP:-${{GLASSWING_HOST_IP}}}}:${{NINFER_{svc_upper}_PORT}}:8080"
+      - "${{NINFER_{svc_upper}_BIND_IP:-${{GLASSWING_HOST_IP}}}}:${{NINFER_{svc_upper}_PORT:-{port}}}:8080"
     volumes:
       - ${{NINFER_MODEL_DIR:-/mnt/storage/ninfer/models}}:/models:ro
       - ./config-{profile}:/config:ro
@@ -337,9 +337,9 @@ ok "appended $SERVICE to compose.yaml"
 
 # ── Write: reconcile branch ────────────────────────────────────────────────
 
-python3 - "$RECONCILE" "$MODEL_ID" "$CONTAINER" "$SERVICE" "$PROFILE" "$SUFFIX" <<'PY'
+python3 - "$RECONCILE" "$MODEL_ID" "$CONTAINER" "$SERVICE" "$PROFILE" "$SUFFIX" "$PORT" <<'PY'
 import sys, re
-path, model_id, container, service, profile, svc_upper = sys.argv[1:7]
+path, model_id, container, service, profile, svc_upper, port = sys.argv[1:8]
 text = open(path).read()
 
 # 1. ALL_CONTAINERS
@@ -351,10 +351,14 @@ if container not in names:
     names.append(container)
     text = text[:m.start(1)] + " ".join(names) + text[m.end(1):]
 
-# 2. Port variable. Insert AFTER the last existing PORT_* assignment, not
-#    after the first: anchoring on the first match splices the new line into
-#    the middle of PORT_27B's own assignment and leaves it empty.
-port_var = f'PORT_{svc_upper}="${{NINFER_{svc_upper}_PORT:-}}"'
+# 2. Port variable. Two traps, both hit by the first run:
+#    a) Anchor AFTER the last existing PORT_* assignment. Anchoring on the
+#       first match splices the new line into the middle of PORT_27B's own
+#       assignment and leaves it empty.
+#    b) Carry the real default. An empty `${VAR:-}` fallback resolves to an
+#       empty string when no .env sets it, and the health probe then builds
+#       "http://host:/health" — the container starts but is never found.
+port_var = f'PORT_{svc_upper}="${{NINFER_{svc_upper}_PORT:-{port}}}"'
 if port_var not in text:
     anchors = list(re.finditer(r"^PORT_[A-Z0-9_]+=[^\n]*\n", text, flags=re.M))
     if not anchors:
@@ -374,6 +378,19 @@ m = re.search(r"^  \*\)\n    echo \"\[FAIL\] Unknown model ID", text, flags=re.M
 if not m:
     sys.exit("reconcile-model.sh has no default case branch")
 text = text[:m.start()] + branch + text[m.start():]
+
+# 3b. --status probe list. It is a hardcoded "container:port" pair list, so a
+#     new container is silently absent from --status until it is added here.
+#     The list is quoted pairs separated by '" "', so match the whole line
+#     rather than a single [^"]* run, which cannot span the separators.
+pair = f'"{container}:$PORT_{svc_upper}"'
+pm = re.search(r'^(\s*for pair in )(.+?)(; do)$', text, flags=re.M)
+if pm:
+    existing = re.findall(r'"([^"]*)"', pm.group(2))
+    if f"{container}:$PORT_{svc_upper}" not in existing:
+        existing.append(f"{container}:$PORT_{svc_upper}")
+        joined = '" "'.join(existing)
+        text = text[:pm.start(2)] + f'"{joined}"' + text[pm.end(2):]
 
 # 4. Usage error message: list the real model ids from the case branches only.
 #    Scope to the model-dispatch case block so state strings (running, exited,

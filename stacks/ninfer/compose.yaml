@@ -179,7 +179,7 @@ services:
     gpus: all
     stop_grace_period: 30s
     ports:
-      - "${NINFER_INKLING2_BIND_IP:-${GLASSWING_HOST_IP}}:${NINFER_INKLING2_PORT}:8080"
+      - "${NINFER_INKLING2_BIND_IP:-${GLASSWING_HOST_IP}}:${NINFER_INKLING2_PORT:-18083}:8080"
     volumes:
       - ${NINFER_MODEL_DIR:-/mnt/storage/ninfer/models}:/models:ro
       - ./config-inkling2:/config:ro
