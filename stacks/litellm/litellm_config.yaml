@@ -35,7 +35,7 @@ model_list:
   - model_name: qwen3.8-27b
     litellm_params:
       model: openai/qwen3.8-27b
-      api_base: http://glasswing-ninfer:8080/v1
+      api_base: http://ninfer:8080/v1
       api_key: os.environ/NINFER_API_KEY
       # Electricity-based pricing, 2026-11-15 wall-meter calibration (₹9/kWh).
       # Wall draw 19.075 kWh = ₹171.68 over 163 h (Nov 9-15).
@@ -53,7 +53,7 @@ model_list:
   - model_name: qwen3.6-27b
     litellm_params:
       model: openai/qwen3.6-27b
-      api_base: http://glasswing-ninfer:8080/v1
+      api_base: http://ninfer:8080/v1
       api_key: os.environ/NINFER_API_KEY
       # Same rates as primary (see qwen3.8-27b entry).
       input_cost_per_token: 0.0000000459
@@ -69,7 +69,7 @@ model_list:
   - model_name: qwen4-35b-a3b
     litellm_params:
       model: openai/qwen4-35b-a3b
-      api_base: http://glasswing-ninfer-qwen4:8080/v1
+      api_base: http://ninfer-qwen4:8080/v1
       api_key: os.environ/NINFER_API_KEY
       input_cost_per_token: 0.0000000459
       output_cost_per_token: 0.0000013925
@@ -86,7 +86,7 @@ model_list:
   - model_name: qwen4-35b-a3b-ud
     litellm_params:
       model: openai/qwen4-35b-a3b-ud
-      api_base: http://glasswing-ninfer-qwen4ud:8080/v1
+      api_base: http://ninfer-qwen4ud:8080/v1
       api_key: os.environ/NINFER_API_KEY
       input_cost_per_token: 0.0000000459
       output_cost_per_token: 0.0000013925
