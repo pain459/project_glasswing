@@ -58,13 +58,24 @@ These come from the user and are not negotiable without asking:
    the release notes for the model family — a model added after the pinned
    commit will not load.
 
-5. Choose serving parameters. Defaults, with reasons to deviate:
-   - `spec = mtp`, `draft-tokens = 2` — the validated arm for Qwen4-class MoE
-   - `expert-residency = host` — matches the validated baseline; device is
-     ~17% faster upstream but unproven at long context on 24 GB
-   - `expert-cache-mib` — **explicit integer, never `auto`**
-   - `max-context` — the native RoPE ceiling unless the user accepts
-     `--rope-yarn`, which changes every answer
+5. Choose serving parameters. No silent Qwen4 defaults — every choice below is an
+   explicit JSON input to the executor:
+   - `kv_dtype` — model/format-specific (e.g. `rk4v4` for Qwen4, `mxfp8` for
+     Inkling 2). Confirm against the model card/release notes; wrong dtype
+     degrades quality or fails to load.
+   - `no_thinking` / `default_reasoning_effort` — set from the model's actual
+     reasoning contract. `no_thinking=true` + `none` for models with no control;
+     `no_thinking=false` + the right effort level for models that expose it.
+   - `spec` / `draft_tokens` — match the supported speculative arm (MTP vs
+     DFlash2) and the validated draft count for this family/image.
+   - `expert_residency` / `expert_cache_mib` — **MoE only, optional as a pair**.
+     Omit both for dense models. When present, `expert_cache_mib` must be an
+     explicit integer, never `auto`. `host` is the conservative baseline;
+     `device` is faster but unproven at long context on 24 GB.
+   - `gdn_state_fp16` — set only when the model family needs it (e.g. Qwen4
+     GDN state); omit otherwise.
+   - `max_context` — the native ceiling unless the user accepts `--rope-yarn`,
+     which changes every answer
 
 6. **Present the plan and stop.** Include: artifact, size, checksums, image,
    parameters, port, profile name, and pricing. Wait for approval.
@@ -155,9 +166,10 @@ writes correct values, but if a service fails to start, check these first.
    The symptom is a clean exit 0 with no error — it looks like a config parse
    failure and is not.
 
-3. **`expert-cache-mib` must be an explicit integer.** With `auto` the cache
-   sizes itself from free VRAM before weights finish loading, and startup dies
-   with `cudaMalloc failed: out of memory`.
+3. **`expert-cache-mib` must be an explicit integer (MoE only).** With `auto`
+   the cache sizes itself from free VRAM before weights finish loading, and
+   startup dies with `cudaMalloc failed: out of memory`. For dense models omit
+   `expert_residency`/`expert_cache_mib` from the JSON entirely.
 
 ## Diagnosing an OOM at weight load
 
