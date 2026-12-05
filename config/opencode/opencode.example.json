@@ -1,6 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "litellm/qwen3.8-27b",
+  "model": "litellm/qwen4-35b-a3b-ud",
   "shell": "/bin/bash",
   "update": "disable",
   "providers": {
