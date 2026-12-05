@@ -136,7 +136,10 @@ export default Plugin.define({
       return;
     }
 
-    const HOOK_PROVIDERS = ["ninfer", "litellm"] as const;
+    // LiteLLM is the only provider that reaches a NInfer model. The direct
+    // `ninfer` provider was removed from the OpenCode config, so hooking it
+    // would register handlers that never fire.
+    const HOOK_PROVIDERS = ["litellm"] as const;
 
     const makeHook =
       (kind: string) =>
@@ -149,7 +152,6 @@ export default Plugin.define({
           // Log but do not block the request: LiteLLM's retry window
           // (num_retries=16 x retry_after=8s ~ 128s) spans the start window,
           // so a failed reconcile still lets the request retry through.
-          // For direct ninfer provider, NInfer's own retry covers it.
           console.error(
             `[ninfer-autoswitch] reconcile failed for ${modelId} (${kind}):`,
             err instanceof Error ? err.message : err,
@@ -157,8 +159,7 @@ export default Plugin.define({
         }
       };
 
-    // Register all four model-call hooks scoped to both ninfer and litellm
-    // providers so autoswitch works regardless of which path the user picks.
+    // Register all four model-call hooks scoped to the litellm provider.
     for (const providerID of HOOK_PROVIDERS) {
       const hookOpts = { providerID } as const;
       void ctx.session.hook("context", makeHook("context"), hookOpts);

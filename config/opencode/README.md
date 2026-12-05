@@ -15,15 +15,13 @@ REPLACE_WITH_LITELLM_MASTER_KEY   # LiteLLM proxy provider
 
 ## Providers
 
-The config defines two providers, both backed by the same NInfer instance:
+`litellm` is the only provider. Every NInfer model is reached through it:
 
 | Provider | Base URL | Key | Purpose |
 |----------|----------|-----|---------|
-| `ninfer` | `http://192.168.68.62:18080/v1` | `NINFER_API_KEY` | Direct access, no cost tracking |
-| `litellm` | `http://192.168.68.62:3035/v1` | `LITELLM_MASTER_KEY` | Routed through LiteLLM proxy for spend/cost tracking |
+| `litellm` | `http://192.168.68.62:3035/v1` | `LITELLM_MASTER_KEY` | Spend/cost tracking, retry window across model switches |
 
-The default model is `litellm/qwen4-35b-a3b-ud` (tracked). Switch to
-`ninfer/qwen3.8-27b` for direct access without the LiteLLM hop.
+The default model is `litellm/qwen4-35b-a3b-ud`.
 
 The `litellm` provider exposes four models:
 
@@ -32,8 +30,10 @@ The `litellm` provider exposes four models:
 - `qwen3.8-27b` — primary 27B (DFlash2 K7, ~140 TPS decode)
 - `qwen3.6-27b` — backup 27B (MTP, native failback via NInfer's model switch)
 
-The `ninfer` provider exposes only the two 27B models, for direct access
-without cost tracking.
+A direct `ninfer` provider (port 18080, no tracking) was removed on 2026-12-05.
+It exposed only the two 27B models, bypassed spend tracking, and duplicated the
+litellm route. Do not reintroduce it: two paths to the same model means two
+things to keep in sync, and the untracked one silently loses cost data.
 
 ## Plugins
 
@@ -103,14 +103,14 @@ The LiteLLM proxy itself uses `NINFER_API_KEY` (injected into its container
 environment) to authenticate to NInfer. The `LITELLM_MASTER_KEY` is only used
 by clients talking to the LiteLLM proxy.
 
-## Switching providers
+## Switching models
 
 In OpenCode, use `/models` to switch between:
 
 - `litellm/qwen4-35b-a3b-ud` — default, spend tracked in LiteLLM Admin UI
 - `litellm/qwen4-35b-a3b` — Qwen4 43 GB artifact
-- `litellm/qwen3.8-27b` / `ninfer/qwen3.8-27b` — 27B, tracked or direct
-- `litellm/qwen3.6-27b` / `ninfer/qwen3.6-27b` — backup model
+- `litellm/qwen3.8-27b` — 27B
+- `litellm/qwen3.6-27b` — backup 27B
 
 Switching a model triggers the autoswitch plugin, which reconciles the NInfer
 containers. Note that OpenCode reuses the previous agent's model selection when
