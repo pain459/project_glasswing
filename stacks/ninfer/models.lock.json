@@ -84,6 +84,47 @@
       "expert_cache_mib": 14336,
       "service": "ninfer-qwen4",
       "compose_profile": "qwen4"
+    },
+    {
+      "role": "experimental",
+      "model_id": "qwen4-35b-a3b-ud",
+      "name": "Qwen4-35B-A3B (UD-IQ4_XS)",
+      "artifact_repository": "WaveCut/Qwen4-35B-A3B-UD-IQ4_XS-NInfer-v3",
+      "artifact_revision": "6711ad66669d2fcde85dd93851dbff2268c1ac8a",
+      "artifact_filename": "Qwen4-35B-A3B-UD-IQ4_XS-ninfer-v3.ninfer",
+      "artifact_format": "ninfer-v3",
+      "artifact_bytes": 21638727424,
+      "artifact_sha256": "459e95f6b2699530268a5c631b23ed636c5d1dfffd725198303f581694ac9edd",
+      "ngram_table_repository": "WaveCut/Qwen4-35B-A3B-ngram-table-NInfer-v3",
+      "ngram_table_revision": "4ea4fc26872a7bf223138692e79fd7dc73c3d740",
+      "ngram_table_filename": "Qwen4-35B-A3B-ngram-table-IQ4_NL-ninfer-v3.ninfer",
+      "ngram_table_bytes": 11520262144,
+      "ngram_table_sha256": "3e80ff27db61a06ada8e8357b68be81318159396b86e38254c9fa235d56c7c24",
+      "base_model_repository": "Qwen/Qwen4-35B-A3B",
+      "base_model_revision": "849378c8db0d4537b7c6731738147378729d8920",
+      "quantization": "UD-IQ4_XS",
+      "license": "apache-2.0",
+      "mtp": true,
+      "dflash2": false,
+      "local_path": "/mnt/storage/ninfer/models/qwen4-ud/Qwen4-35B-A3B-UD-IQ4_XS-ninfer-v3.ninfer",
+      "spec": "mtp",
+      "draft_tokens": 2,
+      "max_context": 262144,
+      "expert_residency": "host",
+      "service": "ninfer-qwen4ud",
+      "compose_profile": "qwen4ud"
     }
-  ]
+  ],
+  "qwen4ud_profile_runtime": {
+    "name": "ninfer-qwen4ud",
+    "version": "2026-12-04.5",
+    "upstream_commit": "224c1f9dea3638bb58ce85581bcfa8a8e3252ec4",
+    "image": "ghcr.io/iamwavecut/ninfer-all:cuda12.9-224c1f9dea36",
+    "image_digest": "sha256:123d483444e7033e97b29b69391ad18e9c940abd09f03635152f4497ba0c6896",
+    "cuda_architecture": "sm_89",
+    "profiles": [
+      "qwen4ud"
+    ],
+    "note": "Pinned GHCR release image. Not started by default."
+  }
 }

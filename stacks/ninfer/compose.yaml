@@ -102,6 +102,68 @@ services:
     networks:
       - glasswing
 
+  # ── Opt-in Qwen4-35B-A3B UD-IQ4_XS service ──────────────────────
+  # Started only with `--profile qwen4ud`. Same exclusivity rule as the
+  # other two NInfer services: the RTX 4090 has room for one resident
+  # model, so never run this alongside glasswing-ninfer or
+  # glasswing-ninfer-qwen4.
+  #
+  # Serves the published WaveCut UD-IQ4_XS artifact (21.6 GB) from the
+  # ninfer-all 2026-12-04.5 release, alongside the self-converted 43 GB
+  # artifact served by ninfer-qwen4. Switch by model ID in OpenCode.
+  ninfer-qwen4ud:
+    extends:
+      file: ../base.yaml
+      service: hardened
+    image: ${NINFER_QWEN4UD_IMAGE:-ghcr.io/iamwavecut/ninfer-all:cuda12.9-224c1f9dea36@sha256:123d483444e7033e97b29b69391ad18e9c940abd09f03635152f4497ba0c6896}
+    container_name: glasswing-ninfer-qwen4ud
+    restart: "no"
+    profiles:
+      - qwen4ud
+    gpus: all
+    stop_grace_period: 30s
+    ports:
+      - "${NINFER_QWEN4UD_BIND_IP:-${GLASSWING_HOST_IP}}:${NINFER_QWEN4UD_PORT:-18082}:8080"
+    volumes:
+      - ${NINFER_MODEL_DIR:-/mnt/storage/ninfer/models}:/models:ro
+      - ./config-qwen4ud:/config:ro
+      - /srv/glasswing/ninfer/cache-qwen4ud:/cache
+    ulimits:
+      memlock: -1
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      HF_HOME: /cache/huggingface
+      NINFER_API_KEY: ${NINFER_API_KEY:?NINFER_API_KEY is required}
+      # The published release image ships NINFER_IMAGE_ARCH=multi (every
+      # supported architecture, including sm_89). Do NOT override it to sm89:
+      # the entrypoint refuses an explicit sm89 on this image. The old local
+      # dev/qwen4-dense build needed the override; this one must not have it.
+    command:
+      - serve
+      - --config
+      - /config/ninfer.ini
+      - --models-preset
+      - /config/models.ini
+      - --api-key
+      - ${NINFER_API_KEY}
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -fsS
+        - http://127.0.0.1:8080/health
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
+    labels:
+      com.glasswing.service: ninfer-qwen4ud
+      com.glasswing.inference-engine: ninfer
+      com.glasswing.user-facing-models: "1"
+    networks:
+      - glasswing
+
 networks:
   glasswing:
     external: true

@@ -75,6 +75,23 @@ model_list:
       output_cost_per_token: 0.0000013925
       cache_read_input_token_cost: 0.0000000062
 
+  # ── Opt-in experimental model: UD-IQ4_XS build ──────────────────
+  # Qwen4-35B-A3B served by the profile-gated glasswing-ninfer-qwen4ud
+  # service (MTP width 2, 256K context) from the published WaveCut
+  # UD-IQ4_XS artifact (21.6 GB) on ninfer-all 2026-12-04.5.
+  # Requires `--profile qwen4ud` to be started; unavailable otherwise.
+  # Never run it alongside glasswing-ninfer or glasswing-ninfer-qwen4.
+  # Pricing is provisional: same wall-meter calibration as the 27B until a
+  # dedicated UD-IQ4_XS power measurement is made.
+  - model_name: qwen4-35b-a3b-ud
+    litellm_params:
+      model: openai/qwen4-35b-a3b-ud
+      api_base: http://glasswing-ninfer-qwen4ud:8080/v1
+      api_key: os.environ/NINFER_API_KEY
+      input_cost_per_token: 0.0000000459
+      output_cost_per_token: 0.0000013925
+      cache_read_input_token_cost: 0.0000000062
+
 litellm_settings:
   # Drop unsupported params instead of failing
   drop_params: true
