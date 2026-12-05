@@ -46,7 +46,14 @@
           }
         },
         "qwen4-35b-a3b": {
-          "name": "Qwen4 35B MoE",
+          "name": "Qwen4 35B MoE (native 43 GB)",
+          "limit": {
+            "context": 262144,
+            "output": 8192
+          }
+        },
+        "qwen4-35b-a3b-ud": {
+          "name": "Qwen4 35B MoE (UD-IQ4_XS)",
           "limit": {
             "context": 262144,
             "output": 8192
@@ -54,6 +61,5 @@
         }
       }
     }
-  },
-  "model": "litellm/qwen3.8-27b"
+  }
 }

@@ -6,28 +6,30 @@
 #   reconcile-model.sh --status       Show which NInfer container is up + health.
 #
 # Model IDs:
-#   qwen3.8-27b   -> glasswing-ninfer       (27B service, port 18080)
-#   qwen3.6-27b   -> glasswing-ninfer       (27B service, port 18080)
-#   qwen4-35b-a3b -> glasswing-ninfer-qwen4 (qwen4 service, port 18081)
+#   qwen3.8-27b        -> glasswing-ninfer         (27B service,     port 18080)
+#   qwen3.6-27b        -> glasswing-ninfer         (27B service,     port 18080)
+#   qwen4-35b-a3b      -> glasswing-ninfer-qwen4   (qwen4 service,   port 18081)
+#   qwen4-35b-a3b-ud   -> glasswing-ninfer-qwen4ud (qwen4ud service, port 18082)
 #
 # Behavior (switch):
 #   1. Resolve the NInfer API key (Infisical /ninfer, or the LiteLLM container
 #      env as a fallback). Used only for the /v1/models availability probe.
 #   2. If the target is healthy, the requested model is listed by /v1/models,
-#      AND the other container is NOT running -> no-op (already in desired
+#      AND no other NInfer container is running -> no-op (already in desired
 #      state). This is the critical guard: /health reports router health, not
 #      model load state, so a cross-service switch (qwen4 up, request 27B)
 #      must NOT no-op just because the 27B router answers /health.
-#   3. Otherwise: stop the other container (exclusivity), (re)start the target
-#      (qwen4 via --profile qwen4), wait for /health, then verify the requested
-#      model is actually served (poll /v1/models).
+#   3. Otherwise: stop every other NInfer container (exclusivity), (re)start
+#      the target (profile-gated services need --profile), wait for /health,
+#      then verify the requested model is actually served (poll /v1/models).
 #   4. Verify exactly one NInfer container is running.
 #
 # The script is idempotent and safe to call repeatedly. It is invoked by:
 #   - make ninfer-model MODEL=<id>
 #   - the global OpenCode plugin (~/.config/opencode/plugins/ninfer-autoswitch.ts)
 #
-# Never run glasswing-ninfer and glasswing-ninfer-qwen4 at the same time.
+# Never run more than one glasswing-ninfer* container at the same time: the
+# RTX 4090 has room for one resident model.
 
 set -Eeuo pipefail
 umask 077
@@ -47,6 +49,11 @@ fi
 # Ports (match .env.example defaults).
 PORT_27B="${NINFER_PORT:-18080}"
 PORT_QWEN4="${NINFER_QWEN4_PORT:-18081}"
+PORT_QWEN4UD="${NINFER_QWEN4UD_PORT:-18082}"
+
+# Every NInfer container, in a fixed order. Exclusivity means exactly one of
+# these is running at any time.
+ALL_CONTAINERS=(glasswing-ninfer glasswing-ninfer-qwen4 glasswing-ninfer-qwen4ud)
 
 # Probe timeouts (seconds). Unreachable = treat as down.
 PROBE_TIMEOUT=3
@@ -143,10 +150,10 @@ wait_for_model() {
 
 # --- --status mode ----------------------------------------------------------
 if [[ "$MODEL_ID" == "--status" ]]; then
-  for c in glasswing-ninfer glasswing-ninfer-qwen4; do
+  for c in "${ALL_CONTAINERS[@]}"; do
     printf "%-28s %s\n" "$c" "$(container_state "$c")"
   done
-  for pair in "glasswing-ninfer:$PORT_27B" "glasswing-ninfer-qwen4:$PORT_QWEN4"; do
+  for pair in "glasswing-ninfer:$PORT_27B" "glasswing-ninfer-qwen4:$PORT_QWEN4" "glasswing-ninfer-qwen4ud:$PORT_QWEN4UD"; do
     c="${pair%%:*}"; p="${pair##*:}"
     if probe_health "http://${HOST_IP}:${p}/health"; then
       printf "  health :%s  UP\n" "$p"
@@ -159,55 +166,87 @@ fi
 
 [[ -n "$MODEL_ID" ]] || { echo "Usage: $0 <model-id> | --status" >&2; exit 2; }
 
-# Map model ID -> target container, service, port, profile, base URL.
+# Map model ID -> target container, service, port, profile.
 case "$MODEL_ID" in
   qwen3.8-27b|qwen3.6-27b)
     TARGET_CONTAINER="glasswing-ninfer"
-    OTHER_CONTAINER="glasswing-ninfer-qwen4"
     TARGET_PORT="$PORT_27B"
     TARGET_SERVICE="ninfer"
     PROFILE=""
     ;;
   qwen4-35b-a3b)
     TARGET_CONTAINER="glasswing-ninfer-qwen4"
-    OTHER_CONTAINER="glasswing-ninfer"
     TARGET_PORT="$PORT_QWEN4"
     TARGET_SERVICE="ninfer-qwen4"
     PROFILE="qwen4"
     ;;
+  qwen4-35b-a3b-ud)
+    TARGET_CONTAINER="glasswing-ninfer-qwen4ud"
+    TARGET_PORT="$PORT_QWEN4UD"
+    TARGET_SERVICE="ninfer-qwen4ud"
+    PROFILE="qwen4ud"
+    ;;
   *)
-    echo "[FAIL] Unknown model ID: $MODEL_ID (expected qwen3.8-27b, qwen3.6-27b, or qwen4-35b-a3b)" >&2
+    echo "[FAIL] Unknown model ID: $MODEL_ID (expected qwen3.8-27b, qwen3.6-27b, qwen4-35b-a3b, or qwen4-35b-a3b-ud)" >&2
     exit 2
     ;;
 esac
+
+# Every container other than the target.
+OTHER_CONTAINERS=()
+for c in "${ALL_CONTAINERS[@]}"; do
+  [[ "$c" == "$TARGET_CONTAINER" ]] || OTHER_CONTAINERS+=("$c")
+done
+
+# stop_others — stop every non-target NInfer container (exclusivity).
+stop_others() {
+  local c
+  for c in "${OTHER_CONTAINERS[@]}"; do
+    if [[ "$(container_state "$c")" == "running" ]]; then
+      echo "[INFO] Stopping $c (state: running)..."
+      docker stop -t 30 "$c" >/dev/null
+      for _ in $(seq 1 15); do
+        [[ "$(container_state "$c")" == "running" ]] || break
+        sleep 2
+      done
+      echo "[OK] $c stopped"
+    else
+      echo "[OK] $c not running (state: $(container_state "$c"))"
+    fi
+  done
+}
+
+# running_others — count of non-target containers currently running.
+running_others() {
+  local c n=0
+  for c in "${OTHER_CONTAINERS[@]}"; do
+    [[ "$(container_state "$c")" == "running" ]] && (( n += 1 )) || true
+  done
+  echo "$n"
+}
 
 HEALTH_URL="http://${HOST_IP}:${TARGET_PORT}/health"
 BASE_URL="http://${HOST_IP}:${TARGET_PORT}"
 
 # --- Step 1: no-op check ----------------------------------------------------
-# Desired state: target healthy + requested model served + other container NOT
-# running. All three must hold; otherwise we reconcile.
+# Desired state: target healthy + requested model served + no other NInfer
+# container running. All three must hold; otherwise we reconcile.
 TARGET_STATE="$(container_state "$TARGET_CONTAINER")"
-OTHER_STATE="$(container_state "$OTHER_CONTAINER")"
+OTHERS_RUNNING="$(running_others)"
 TARGET_HEALTHY=0
 probe_health "$HEALTH_URL" && TARGET_HEALTHY=1 || true
 
-if (( TARGET_HEALTHY )) && [[ "$OTHER_STATE" != "running" ]] && model_is_served "$BASE_URL" "$MODEL_ID"; then
+if (( TARGET_HEALTHY )) && (( OTHERS_RUNNING == 0 )) && model_is_served "$BASE_URL" "$MODEL_ID"; then
   echo "[OK] $TARGET_CONTAINER healthy and serving $MODEL_ID (no-op)"
   exit 0
 fi
 
-if (( TARGET_HEALTHY )) && [[ "$OTHER_STATE" == "running" ]]; then
-  # Cross-service switch: target router is up (or warming) but the other
-  # container is also running. Stop the other container first (exclusivity),
-  # then ensure the target is serving the requested model.
-  echo "[INFO] Cross-service switch: stopping $OTHER_CONTAINER (both containers were up)..."
-  docker stop -t 30 "$OTHER_CONTAINER" >/dev/null
-  for _ in $(seq 1 15); do
-    [[ "$(container_state "$OTHER_CONTAINER")" == "running" ]] || break
-    sleep 2
-  done
-  echo "[OK] $OTHER_CONTAINER stopped"
+if (( TARGET_HEALTHY )) && (( OTHERS_RUNNING > 0 )); then
+  # Cross-service switch: target router is up (or warming) but another
+  # container is also running. Stop the others first (exclusivity), then
+  # ensure the target is serving the requested model.
+  echo "[INFO] Cross-service switch: $OTHERS_RUNNING other container(s) up..."
+  stop_others
   # Target is already running; just verify it serves the model (it may need to
   # resume from suspend or finish loading). If it does not, restart it below.
   if model_is_served "$BASE_URL" "$MODEL_ID"; then
@@ -228,18 +267,8 @@ fi
 
 echo "[INFO] Target $TARGET_CONTAINER not ready (state: $TARGET_STATE, healthy: $TARGET_HEALTHY); reconciling..."
 
-# --- Step 2: stop the other container (exclusivity) -------------------------
-if [[ "$OTHER_STATE" == "running" ]]; then
-  echo "[INFO] Stopping $OTHER_CONTAINER (state: running)..."
-  docker stop -t 30 "$OTHER_CONTAINER" >/dev/null
-  for _ in $(seq 1 15); do
-    [[ "$(container_state "$OTHER_CONTAINER")" == "running" ]] || break
-    sleep 2
-  done
-  echo "[OK] $OTHER_CONTAINER stopped"
-else
-  echo "[OK] $OTHER_CONTAINER not running (state: $OTHER_STATE)"
-fi
+# --- Step 2: stop every other container (exclusivity) -----------------------
+stop_others
 
 # --- Step 3: (re)start the target container ---------------------------------
 TARGET_STATE="$(container_state "$TARGET_CONTAINER")"
@@ -271,7 +300,7 @@ wait_for_model "$BASE_URL" "$MODEL_ID" "$TARGET_CONTAINER"
 
 # --- Step 5: verify exclusivity ---------------------------------------------
 RUNNING_COUNT=0
-for c in "$TARGET_CONTAINER" "$OTHER_CONTAINER"; do
+for c in "${ALL_CONTAINERS[@]}"; do
   if [[ "$(container_state "$c")" == "running" ]]; then
     (( RUNNING_COUNT += 1 )) || true
   fi
