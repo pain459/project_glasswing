@@ -113,6 +113,31 @@
       "expert_residency": "host",
       "service": "ninfer-qwen4ud",
       "compose_profile": "qwen4ud"
+    },
+    {
+      "role": "experimental",
+      "model_id": "inkling-2-mini",
+      "artifact_repository": "WaveCut/Inkling-2-Mini-UD-IQ4_XS-NInfer-v3",
+      "artifact_revision": "80df41f75a86789efac6606af5cdc2efa0c30397",
+      "artifact_filename": "Inkling-2-Mini-UD-IQ4_XS-ninfer-v3.ninfer",
+      "artifact_format": "ninfer-v3",
+      "artifact_bytes": 17230821888,
+      "artifact_sha256": "2edfaa1194be24782358867903df5f5d15083e837376c88f7d7dc9c7327caa28",
+      "base_model_repository": "thinkingmachines/Inkling-2-Mini",
+      "quantization": "UD-IQ4_XS",
+      "license": "apache-2.0",
+      "mtp": false,
+      "dflash2": true,
+      "spec": "dflash2",
+      "draft_tokens": 7,
+      "max_context": 131072,
+      "expert_residency": "device",
+      "expert_cache_mib": 14336,
+      "local_path": "/mnt/storage/ninfer/models/inkling-2-mini/Inkling-2-Mini-UD-IQ4_XS-ninfer-v3.ninfer",
+      "name": "Inkling 2 Mini MoE (UD-IQ4_XS)",
+      "service": "ninfer-inkling2",
+      "compose_profile": "inkling2",
+      "note": "Published WaveCut artifact. MoE, 3.4B active of 26.4B. DFlash2 drafter embedded; no n-gram table. Needs ninfer-all 2026-11-24.7 or newer for --spec dflash2."
     }
   ],
   "qwen4ud_profile_runtime": {

@@ -92,6 +92,15 @@ model_list:
       output_cost_per_token: 0.0000013925
       cache_read_input_token_cost: 0.0000000062
 
+  - model_name: inkling-2-mini
+    litellm_params:
+      model: openai/inkling-2-mini
+      api_base: http://ninfer-inkling2:8080/v1
+      api_key: os.environ/NINFER_API_KEY
+      input_cost_per_token: 0.0000000459
+      output_cost_per_token: 0.0000013925
+      cache_read_input_token_cost: 0.0000000062
+
 litellm_settings:
   # Drop unsupported params instead of failing
   drop_params: true

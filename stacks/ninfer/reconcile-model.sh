@@ -50,10 +50,11 @@ fi
 PORT_27B="${NINFER_PORT:-18080}"
 PORT_QWEN4="${NINFER_QWEN4_PORT:-18081}"
 PORT_QWEN4UD="${NINFER_QWEN4UD_PORT:-18082}"
+PORT_INKLING2="${NINFER_INKLING2_PORT:-}"
 
 # Every NInfer container, in a fixed order. Exclusivity means exactly one of
 # these is running at any time.
-ALL_CONTAINERS=(glasswing-ninfer glasswing-ninfer-qwen4 glasswing-ninfer-qwen4ud)
+ALL_CONTAINERS=(glasswing-ninfer glasswing-ninfer-qwen4 glasswing-ninfer-qwen4ud glasswing-ninfer-inkling2)
 
 # Probe timeouts (seconds). Unreachable = treat as down.
 PROBE_TIMEOUT=3
@@ -186,8 +187,14 @@ case "$MODEL_ID" in
     TARGET_SERVICE="ninfer-qwen4ud"
     PROFILE="qwen4ud"
     ;;
+  inkling-2-mini)
+    TARGET_CONTAINER="glasswing-ninfer-inkling2"
+    TARGET_PORT="$PORT_INKLING2"
+    TARGET_SERVICE="ninfer-inkling2"
+    PROFILE="inkling2"
+    ;;
   *)
-    echo "[FAIL] Unknown model ID: $MODEL_ID (expected qwen3.8-27b, qwen3.6-27b, qwen4-35b-a3b, or qwen4-35b-a3b-ud)" >&2
+    echo "[FAIL] Unknown model ID: $MODEL_ID (expected qwen3.8-27b, qwen3.6-27b, qwen4-35b-a3b, qwen4-35b-a3b-ud, inkling-2-mini)" >&2
     exit 2
     ;;
 esac

@@ -351,13 +351,16 @@ if container not in names:
     names.append(container)
     text = text[:m.start(1)] + " ".join(names) + text[m.end(1):]
 
-# 2. Port variable
+# 2. Port variable. Insert AFTER the last existing PORT_* assignment, not
+#    after the first: anchoring on the first match splices the new line into
+#    the middle of PORT_27B's own assignment and leaves it empty.
 port_var = f'PORT_{svc_upper}="${{NINFER_{svc_upper}_PORT:-}}"'
 if port_var not in text:
-    anchor = re.search(r"^PORT_[A-Z0-9_]+=", text, flags=re.M)
-    if not anchor:
+    anchors = list(re.finditer(r"^PORT_[A-Z0-9_]+=[^\n]*\n", text, flags=re.M))
+    if not anchors:
         sys.exit("reconcile-model.sh has no PORT_ variables")
-    text = text[:anchor.end()] + "\n" + port_var + text[anchor.end():]
+    last = anchors[-1]
+    text = text[:last.end()] + port_var + "\n" + text[last.end():]
 
 # 3. case branch
 branch = f"""  {model_id})
