@@ -41,8 +41,9 @@ dest = Path(sys.argv[2])
 dry_run = sys.argv[3] == "1"
 
 # Per-provider placeholders so the restore script can substitute the right key.
+# `ninfer` is kept for snapshots that predate its removal; new configs only
+# define `litellm`.
 PLACEHOLDERS = {
-    "ninfer": "REPLACE_WITH_NINFER_API_KEY",
     "litellm": "REPLACE_WITH_LITELLM_MASTER_KEY",
 }
 DEFAULT_PLACEHOLDER = "REPLACE_WITH_API_KEY"

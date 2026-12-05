@@ -270,7 +270,7 @@ through `extends`. See [Compose conventions](MAINTENANCE.md#compose-conventions)
 
 The host-installed OpenCode binary is `/home/ravik/.opencode/bin/opencode`; there is
 no OpenCode container or web UI. Its global configuration at
-`/home/ravik/.config/opencode/opencode.json` selects `ninfer/qwen3.8-27b`
+`/home/ravik/.config/opencode/opencode.json` selects `litellm/qwen4-35b-a3b-ud`
 and connects to several remote MCP servers on loopback. The non-secret,
 restorable reference is `config/opencode/opencode.example.json`. Use
 `./scripts/sync-opencode-config.sh` to refresh that snapshot and

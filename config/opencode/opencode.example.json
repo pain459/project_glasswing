@@ -4,30 +4,6 @@
   "shell": "/bin/bash",
   "update": "disable",
   "providers": {
-    "ninfer": {
-      "name": "Pathfinder NInfer",
-      "package": "@opencode/ai/providers/openai-compatible",
-      "settings": {
-        "baseURL": "http://192.168.68.62:18080/v1",
-        "apiKey": "REPLACE_WITH_NINFER_API_KEY"
-      },
-      "models": {
-        "qwen3.8-27b": {
-          "name": "Qwen 3.8 27B (direct)",
-          "limit": {
-            "context": 128000,
-            "output": 8192
-          }
-        },
-        "qwen3.6-27b": {
-          "name": "Qwen 3.6 27B (direct)",
-          "limit": {
-            "context": 128000,
-            "output": 8192
-          }
-        }
-      }
-    },
     "litellm": {
       "name": "Pathfinder LiteLLM (NInfer)",
       "package": "@opencode/ai/providers/openai-compatible",
@@ -52,6 +28,13 @@
         },
         "qwen4-35b-a3b": {
           "name": "Qwen4 35B MoE",
+          "limit": {
+            "context": 262144,
+            "output": 8192
+          }
+        },
+        "qwen4-35b-a3b-ud": {
+          "name": "Qwen4 35B MoE (UD-IQ4_XS)",
           "limit": {
             "context": 262144,
             "output": 8192

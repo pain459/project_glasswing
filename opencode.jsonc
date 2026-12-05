@@ -1,29 +1,9 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "providers": {
-    "ninfer": {
-      "name": "Pathfinder NInfer (direct)",
-      "package": "@opencode/ai/providers/openai-compatible",
-      "settings": {
-        "baseURL": "http://192.168.68.62:18080/v1"
-      },
-      "models": {
-        "qwen3.8-27b": {
-          "name": "Qwen 3.8 27B (direct)",
-          "limit": {
-            "context": 128000,
-            "output": 8192
-          }
-        },
-        "qwen3.6-27b": {
-          "name": "Qwen 3.6 27B (direct)",
-          "limit": {
-            "context": 128000,
-            "output": 8192
-          }
-        }
-      }
-    },
+    // LiteLLM is the only supported path to a NInfer model. The direct
+    // `ninfer` provider was removed: it exposed only the two 27B models,
+    // bypassed spend tracking, and duplicated the litellm route.
     "litellm": {
       "name": "Pathfinder LiteLLM (NInfer, tracked)",
       "package": "@opencode/ai/providers/openai-compatible",
