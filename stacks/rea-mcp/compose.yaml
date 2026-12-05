@@ -8,7 +8,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: glasswing/rea-mcp:6.8.0
+    image: glasswing/rea-mcp:7.0.0
     init: true
 
     ports:
