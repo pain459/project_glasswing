@@ -38,6 +38,13 @@
             "context": 262144,
             "output": 8192
           }
+        },
+        "inkling-2-mini": {
+          "name": "Inkling 2 Mini MoE (UD-IQ4_XS)",
+          "limit": {
+            "context": 131072,
+            "output": 8192
+          }
         }
       }
     }

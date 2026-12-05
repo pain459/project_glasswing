@@ -38,6 +38,7 @@ const NINFER_MODELS = new Set([
   "qwen3.6-27b",
   "qwen4-35b-a3b",
   "qwen4-35b-a3b-ud",
+  "inkling-2-mini",
 ]);
 
 // Per-model lock: one in-flight reconcile per model ID.
