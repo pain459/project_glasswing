@@ -60,3 +60,7 @@
 # - Ref - project_glasswing - HF_TOKEN and NInfer Artifact Download Path (note:nnrpu0ppac1l6u1pfbcr) <- HF_TOKEN at Infisical /ninfer; Infisical API gotchas (v3 create needs workspaceId; /api/v4/secrets/raw ignores secretKey)
 # GOTCHA: repo opencode.jsonc and host ~/.config/opencode/opencode.json DRIFT independently. Host had the UD default but not the UD model definition. Check both when adding a model.
 # Plugin copies: config/opencode/plugins/ninfer-autoswitch.ts (tracked) and ~/.config/opencode/plugins/ (executes). Update BOTH.
+#
+# MODEL ONBOARDING (2026-12-05, main 4552608; pushed): skill + executor split.
+# - Runbook - project_glasswing - Onboard a NInfer Model (note:jeft2e0ygbyrfg91lkky) <- skill drives, scripts/ninfer-onboard.sh executes; JSON on stdin; never starts a container
+# - Skill: .opencode/skills/ninfer-model/SKILL.md (registered as ninfer-model) <- research/propose/download/verify; hard rule: propose BEFORE downloading, never auto-start
