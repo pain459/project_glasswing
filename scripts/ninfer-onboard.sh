@@ -15,25 +15,33 @@
 #   scripts/ninfer-onboard.sh --help
 #
 # JSON schema:
-#   model_id        — OpenCode model id, e.g. "qwen4-35b-a3b-ud"   (required)
-#   display_name    — human label, e.g. "Qwen4 35B MoE (UD-IQ4_XS)" (required)
-#   profile         — compose profile, e.g. "qwen4ud"              (required)
-#   service         — compose service, e.g. "ninfer-qwen4ud"       (required)
-#   container       — container name, e.g. "glasswing-ninfer-qwen4ud" (required)
-#   port            — host port, e.g. 18082                        (required)
-#   image           — full image reference incl. digest            (required)
-#   artifact_path   — path under /models, e.g. /models/qwen4-ud/x.ninfer (required)
-#   ngram_table     — path under /models, or "" if none            (required)
-#   max_context     — integer, e.g. 262144                         (required)
-#   spec            — "mtp" or "dflash2"                           (required)
-#   draft_tokens    — integer, e.g. 2                              (required)
-#   expert_residency— "host" or "device"                           (required)
-#   expert_cache_mib— integer, e.g. 14336                          (required)
-#   context_limit   — OpenCode context limit, e.g. 262144          (required)
-#   cost_input      — per-token input cost, e.g. 0.0000000459      (required)
-#   cost_output     — per-token output cost                        (required)
-#   cost_cache_read — per-token cached input cost                  (required)
-#   lock            — object with artifact provenance for models.lock.json (optional)
+#   model_id                 — OpenCode model id, e.g. "qwen4-35b-a3b-ud"   (required)
+#   display_name             — human label, e.g. "Qwen4 35B MoE (UD-IQ4_XS)" (required)
+#   profile                  — compose profile, e.g. "qwen4ud"              (required)
+#   service                  — compose service, e.g. "ninfer-qwen4ud"       (required)
+#   container                — container name, e.g. "glasswing-ninfer-qwen4ud" (required)
+#   port                     — host port, e.g. 18082                        (required)
+#   image                    — full image reference incl. digest            (required)
+#   artifact_path            — path under /models, e.g. /models/qwen4-ud/x.ninfer (required)
+#   ngram_table              — path under /models, or "" if none            (required)
+#   max_context              — integer, e.g. 262144                         (required)
+#   kv_dtype                 — KV cache dtype, e.g. "rk4v4" or "mxfp8"      (required)
+#   gdn_state_fp16           — boolean; emit `gdn-state-fp16 = true` (optional, omit if false/missing)
+#   spec                     — "mtp" or "dflash2"                           (required)
+#   draft_tokens             — integer, e.g. 2                              (required)
+#   no_thinking              — boolean; true emits `no-thinking = true`     (required)
+#   default_reasoning_effort — none|minimal|low|medium|high|xhigh          (required)
+#   expert_residency         — "host" or "device" (MoE only; omit for dense)
+#   expert_cache_mib         — integer, e.g. 14336 (MoE only; omit for dense)
+#   context_limit            — OpenCode context limit, e.g. 262144          (required)
+#   cost_input               — per-token input cost, e.g. 0.0000000459      (required)
+#   cost_output              — per-token output cost                        (required)
+#   cost_cache_read          — per-token cached input cost                  (required)
+#   lock                     — object with artifact provenance for models.lock.json (optional)
+#
+# No silent Qwen4 defaults: kv_dtype and thinking controls are explicit inputs.
+# expert_residency/expert_cache_mib are optional as a pair for dense models;
+# when present, expert_cache_mib must be an explicit integer (never auto).
 #
 # Idempotent: re-running with the same input overwrites the files it owns and
 # leaves everything else alone. It never starts or stops a container.
@@ -100,10 +108,20 @@ IMAGE="$(req image)"
 ARTIFACT_PATH="$(req artifact_path)"
 NGRAM_TABLE="$(jq -r '.ngram_table // ""' <<<"$JSON")"
 MAX_CONTEXT="$(req max_context)"
+KV_DTYPE="$(req kv_dtype)"
+# Optional boolean: omit line when missing/false.
+GDN_STATE_FP16="$(jq -r 'if .gdn_state_fp16 == true then "true" else "false" end' <<<"$JSON")"
 SPEC="$(req spec)"
 DRAFT_TOKENS="$(req draft_tokens)"
-EXPERT_RESIDENCY="$(req expert_residency)"
-EXPERT_CACHE_MIB="$(req expert_cache_mib)"
+# Boolean: distinguish missing from false (jq's `//` treats false as falsy).
+if ! jq -e 'has("no_thinking")' <<<"$JSON" >/dev/null; then
+  fail "missing required field: no_thinking"
+fi
+NO_THINKING="$(jq -r 'if .no_thinking == true then "true" elif .no_thinking == false then "false" else "invalid" end' <<<"$JSON")"
+DEFAULT_REASONING_EFFORT="$(req default_reasoning_effort)"
+# Expert fields are optional as a pair (dense models have no routed experts).
+EXPERT_RESIDENCY="$(jq -r '.expert_residency // ""' <<<"$JSON")"
+EXPERT_CACHE_MIB="$(jq -r '.expert_cache_mib // ""' <<<"$JSON")"
 CONTEXT_LIMIT="$(req context_limit)"
 COST_INPUT="$(req cost_input)"
 COST_OUTPUT="$(req cost_output)"
@@ -118,9 +136,22 @@ COST_CACHE_READ="$(req cost_cache_read)"
 [[ "$PORT" =~ ^[0-9]+$ ]] && (( PORT >= 1024 && PORT <= 65535 )) || fail "port out of range: $PORT"
 [[ "$MAX_CONTEXT" =~ ^[0-9]+$ ]] || fail "max_context must be an integer: $MAX_CONTEXT"
 [[ "$DRAFT_TOKENS" =~ ^[0-9]+$ ]] || fail "draft_tokens must be an integer: $DRAFT_TOKENS"
-[[ "$EXPERT_CACHE_MIB" =~ ^[0-9]+$ ]] || fail "expert_cache_mib must be an integer: $EXPERT_CACHE_MIB"
 [[ "$SPEC" == "mtp" || "$SPEC" == "dflash2" ]] || fail "spec must be mtp or dflash2, got: $SPEC"
-[[ "$EXPERT_RESIDENCY" == "host" || "$EXPERT_RESIDENCY" == "device" ]] || fail "expert_residency must be host or device, got: $EXPERT_RESIDENCY"
+[[ "$KV_DTYPE" =~ ^[a-z0-9][a-z0-9._-]*$ ]] || fail "kv_dtype must be a non-empty slug, got: $KV_DTYPE"
+[[ "$GDN_STATE_FP16" == "true" || "$GDN_STATE_FP16" == "false" ]] || fail "gdn_state_fp16 must be boolean when present, got: $GDN_STATE_FP16"
+[[ "$NO_THINKING" == "true" || "$NO_THINKING" == "false" ]] || fail "no_thinking must be boolean, got: $NO_THINKING"
+[[ "$DEFAULT_REASONING_EFFORT" =~ ^(none|minimal|low|medium|high|xhigh)$ ]] \
+  || fail "default_reasoning_effort must be one of none|minimal|low|medium|high|xhigh, got: $DEFAULT_REASONING_EFFORT"
+# Expert fields: optional as a pair. When present, cache mib must be an
+# explicit integer (never "auto" — that OOMs at weight load).
+if [[ -n "$EXPERT_RESIDENCY" || -n "$EXPERT_CACHE_MIB" ]]; then
+  [[ -n "$EXPERT_RESIDENCY" && -n "$EXPERT_CACHE_MIB" ]] \
+    || fail "expert_residency and expert_cache_mib must be provided together (or both omitted for dense models)"
+  [[ "$EXPERT_RESIDENCY" == "host" || "$EXPERT_RESIDENCY" == "device" ]] \
+    || fail "expert_residency must be host or device, got: $EXPERT_RESIDENCY"
+  [[ "$EXPERT_CACHE_MIB" =~ ^[0-9]+$ ]] \
+    || fail "expert_cache_mib must be an explicit integer (never auto), got: $EXPERT_CACHE_MIB"
+fi
 [[ "$ARTIFACT_PATH" == /models/* ]] || fail "artifact_path must live under /models: $ARTIFACT_PATH"
 [[ -z "$NGRAM_TABLE" || "$NGRAM_TABLE" == /models/* ]] || fail "ngram_table must be under /models or empty: $NGRAM_TABLE"
 
@@ -181,7 +212,8 @@ fi
 
 mkdir -p "$CONFIG_DIR"
 
-cat > "$CONFIG_DIR/ninfer.ini" <<EOF
+{
+  cat <<EOF
 # NInfer router configuration for the $DISPLAY_NAME service.
 #
 # Profile-gated ($PROFILE). Do NOT run alongside the other NInfer services:
@@ -199,14 +231,21 @@ models-hold-seconds = 60
 
 max-concurrency = 1
 structured-output = true
-no-thinking = true
-default-reasoning-effort = none
+EOF
+  if [[ "$NO_THINKING" == "true" ]]; then
+    echo "no-thinking = true"
+  fi
+  echo "default-reasoning-effort = $DEFAULT_REASONING_EFFORT"
+  if [[ -n "$EXPERT_RESIDENCY" ]]; then
+    cat <<EOF
 
 # Explicit, never \`auto\`. With \`auto\` the cache sizes itself from free VRAM
 # before the weights finish loading, and startup fails with a cudaMalloc OOM.
 expert-residency = $EXPERT_RESIDENCY
 expert-cache-mib = $EXPERT_CACHE_MIB
 EOF
+  fi
+} > "$CONFIG_DIR/ninfer.ini"
 
 ok "wrote $CONFIG_DIR/ninfer.ini"
 
@@ -216,11 +255,12 @@ ok "wrote $CONFIG_DIR/ninfer.ini"
   cat <<EOF
 # NInfer model preset for $DISPLAY_NAME.
 #
-# Three keys here are load-bearing and easy to lose:
+# Keys that are load-bearing and easy to lose:
 #   load-on-startup = true   — without it the router registers the model but
 #                              leaves it "unloaded"; models-autoload in
 #                              ninfer.ini does not cover a --models-preset catalog.
-#   expert-cache-mib         — pinned in ninfer.ini, never \`auto\`.
+#   expert-cache-mib         — when used (MoE), pin an explicit integer in
+#                              ninfer.ini, never \`auto\` (auto OOMs at weight load).
 #   ngram-table              — hard requirement when the artifact names the
 #                              table instead of embedding it.
 
@@ -229,8 +269,12 @@ max-context = $MAX_CONTEXT
 
 kv-capacity = auto
 kv-headroom-mib = 4096
-kv-dtype = rk4v4
-gdn-state-fp16 = true
+kv-dtype = $KV_DTYPE
+EOF
+  if [[ "$GDN_STATE_FP16" == "true" ]]; then
+    echo "gdn-state-fp16 = true"
+  fi
+  cat <<EOF
 
 max-concurrency = 1
 host-cache-mib = 16384
