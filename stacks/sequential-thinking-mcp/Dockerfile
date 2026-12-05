@@ -18,7 +18,7 @@ RUN pip install --no-cache-dir "mcp-sequential-thinking==0.7.0" \
  && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
  && apt-get install -y --no-install-recommends nodejs \
  && rm -rf /var/lib/apt/lists/* \
- && npm install --global --no-fund --no-audit "supergateway@4.2.1"
+ && npm install --global --no-fund --no-audit "supergateway@4.4.0"
 
 # Persist SQLite database across container restarts.
 VOLUME ["/data"]

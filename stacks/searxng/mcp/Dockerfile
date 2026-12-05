@@ -14,13 +14,13 @@
 FROM docker.io/library/node:24-slim AS build
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-RUN git clone --depth 1 https://github.com/bumbaRasch/searxng-mcp-server.git .
+RUN git clone --depth 1 --branch v1.1.0 https://github.com/bumbaRasch/searxng-mcp-server.git .
 RUN corepack enable
 RUN pnpm install --frozen-lockfile
 RUN pnpm build && pnpm prune --prod
 
 FROM docker.io/library/node:24-slim
-RUN npm install --global --no-fund --no-audit "supergateway@4.2.1"
+RUN npm install --global --no-fund --no-audit "supergateway@4.4.0"
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app/package.json ./

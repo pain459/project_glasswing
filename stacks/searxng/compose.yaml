@@ -39,7 +39,7 @@ services:
     extends:
       file: ../base.yaml
       service: hardened
-    image: searxng/searxng:2026.11.2-cccbc9e15
+    image: searxng/searxng:2026.12.4-e734a72f5
     container_name: glasswing-searxng
 
     depends_on:
@@ -57,6 +57,8 @@ services:
       SEARXNG_SECRET: ${SEARXNG_SECRET:?Required from Infisical}
       SEARXNG_BASE_URL: http://localhost:3028
       SEARXNG_VALKEY_URL: redis://valkey:6379/0
+      # Required by SearXNG >= 2026.11.21 for Wikimedia engines (Wikipedia, Wikidata, OpenStreetMap)
+      SEARXNG_CONTACT_URL: ${SEARXNG_CONTACT_URL:-mailto:admin@glasswing.local}
 
       # OTEL integration
       OTEL_SERVICE_NAME: glasswing-searxng
@@ -91,7 +93,7 @@ services:
     build:
       context: ./mcp
       dockerfile: Dockerfile
-    image: glasswing/searxng-mcp:1.0.1
+    image: glasswing/searxng-mcp:1.1.0
     container_name: glasswing-searxng-mcp
     init: true
 

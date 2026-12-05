@@ -5,8 +5,8 @@
 # to the streamable HTTP transport that OpenCode's remote MCP client speaks.
 FROM node:22-alpine
 
-RUN npm install --global --no-fund --no-audit "rea-agents@6.8.0" \
-    "supergateway@4.2.1" \
+RUN npm install --global --no-fund --no-audit "rea-agents@7.0.0" \
+    "supergateway@4.4.0" \
  && apk add --no-cache procps
 
 ENV NODE_ENV=production

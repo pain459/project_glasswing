@@ -114,18 +114,26 @@ stacks:
 
   rea-mcp:
     image: glasswing/rea-mcp
-    tag: "6.8.0"
+    tag: "7.0.0"
     mutable: false
-    updated: "2026-10-25"
+    updated: "2026-12-05"
     build-type: wrap
     notes: "Custom-built MCP server — wraps node:22-alpine + npm install"
 
   searxng:
     image: searxng/searxng
-    tag: "2026.11.2-cccbc9e15"
+    tag: "2026.12.4-e734a72f5"
     mutable: false
-    updated: "2026-11-02"
+    updated: "2026-12-05"
     build-type: external
+
+  searxng-mcp:
+    image: glasswing/searxng-mcp
+    tag: "1.1.0"
+    mutable: false
+    updated: "2026-12-05"
+    build-type: source
+    notes: "Custom-built MCP server — git clone v1.1.0 + pnpm build"
 
   # ── Application Services ────────────────────────────────────
   parlour:

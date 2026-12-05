@@ -23,7 +23,7 @@ RUN npm ci --ignore-scripts \
 
 FROM node:22-alpine
 
-RUN npm install --global --no-fund --no-audit "supergateway@4.2.1"
+RUN npm install --global --no-fund --no-audit "supergateway@4.4.0"
 
 WORKDIR /app
 
