@@ -101,6 +101,24 @@ model_list:
       output_cost_per_token: 0.0000013925
       cache_read_input_token_cost: 0.0000000062
 
+  - model_name: qwen4-35b-a3b-gsq
+    litellm_params:
+      model: openai/qwen4-35b-a3b-gsq
+      api_base: http://ninfer-qwen4gsq:8080/v1
+      api_key: os.environ/NINFER_API_KEY
+      input_cost_per_token: 4.59E-8
+      output_cost_per_token: 0.0000013925
+      cache_read_input_token_cost: 6.2E-9
+
+  - model_name: qwen3.8-27b-uncensored
+    litellm_params:
+      model: openai/qwen3.8-27b-uncensored
+      api_base: http://ninfer-qwen38uncensored:8080/v1
+      api_key: os.environ/NINFER_API_KEY
+      input_cost_per_token: 4.59E-8
+      output_cost_per_token: 0.0000013925
+      cache_read_input_token_cost: 6.2E-9
+
 litellm_settings:
   # Drop unsupported params instead of failing
   drop_params: true

@@ -16,6 +16,12 @@ services:
 
     environment:
       HOMEPAGE_ALLOWED_HOSTS: ${HOMEPAGE_ALLOWED_HOSTS:?Required from Infisical}
+      # Used by the NInfer tile's customapi widget to authenticate to
+      # LiteLLM's /v1/models. Homepage only substitutes {{HOMEPAGE_VAR_*}}
+      # placeholders in its config files, so the secret must carry that
+      # prefix to be interpolated; services.yaml references
+      # {{HOMEPAGE_VAR_LITELLM_MASTER_KEY}}.
+      HOMEPAGE_VAR_LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?Required from Infisical}
 
       # Running as root, so PUID/PGID are not needed
       # PUID: ${GLASSWING_PUID:?Required from Infisical}

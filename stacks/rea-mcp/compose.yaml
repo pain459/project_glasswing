@@ -17,6 +17,7 @@ services:
     environment:
       TZ: ${GLASSWING_TZ:?Required from Infisical}
       OTEL_SERVICE_NAME: glasswing-rea-mcp
+      GHIDRA_INSTALL_DIR: /opt/ghidra
 
     pids_limit: 256
     mem_limit: 1g

@@ -45,6 +45,20 @@
             "context": 131072,
             "output": 8192
           }
+        },
+        "qwen4-35b-a3b-gsq": {
+          "name": "Qwen4 35B MoE (GSQ-RCO IQ3_S)",
+          "limit": {
+            "context": 262144,
+            "output": 8192
+          }
+        },
+        "qwen3.8-27b-uncensored": {
+          "name": "Qwen3.8 27B Uncensored (HauhauCS Aggressive)",
+          "limit": {
+            "context": 131072,
+            "output": 8192
+          }
         }
       }
     }

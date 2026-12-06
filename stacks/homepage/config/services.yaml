@@ -99,9 +99,39 @@
     - NInfer:
         icon: mdi-robot
         href: http://192.168.68.62:18080
-        description: RTX 4090 · Native LLM Inference (Qwen 3.8 + Qwen 3.6)
-        container: glasswing-ninfer
-        siteMonitor: http://192.168.68.62:18080/health
+        description: RTX 4090 · Native LLM Inference — one model resident at a time
+        # No container field: the 27B container is only up when no other model
+        # holds the GPU, so Docker status would show "exited" most of the time
+        # even when inference is available. The widgets below are the real
+        # signal — they ask LiteLLM (the only path to every NInfer model)
+        # which model is running and whether any are reachable.
+        widgets:
+          - type: customapi
+            # LiteLLM by compose service name — reachable from this container on
+            # the glasswing network, and avoids the LAN-IP hairpin.
+            url: http://glasswing-litellm:4000/health?service=general_settings
+            refreshInterval: 30000
+            headers:
+              # Homepage substitutes {{HOMEPAGE_VAR_*}} from the container env
+              # (see compose.yaml); ${VAR} is NOT interpolated and would be sent
+              # literally, causing LiteLLM's 401 "Virtual Key expected".
+              Authorization: Bearer {{HOMEPAGE_VAR_LITELLM_MASTER_KEY}}
+            mappings:
+              # Show the currently running model (healthy_endpoints[0].model)
+              - field: healthy_endpoints.0.model
+                label: Running
+                format: text
+          - type: customapi
+            url: http://glasswing-litellm:4000/v1/models
+            refreshInterval: 30000
+            headers:
+              Authorization: Bearer {{HOMEPAGE_VAR_LITELLM_MASTER_KEY}}
+            mappings:
+              # Point at the data array; without a field the widget counts the
+              # root object's keys (data + object = 2), not the models.
+              - field: data
+                label: Models reachable
+                format: size
     - TEI:
         icon: mdi-text-box-search
         href: http://192.168.68.62:3046

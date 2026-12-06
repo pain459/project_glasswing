@@ -47,6 +47,7 @@
 # Qwen4 UD-IQ4_XS THIRD PROFILE (2026-12-05, main 07fa48f; COMMITTED; LIVE; now the DEFAULT model):
 # - Gotcha - project_glasswing - NInfer UD-IQ4_XS Profile Startup Traps (note:slmf06yysy8aes5yzouh) <- READ FIRST: 3 traps (no NINFER_IMAGE_ARCH on GHCR image; load-on-startup required per preset model; expert-cache-mib must be explicit not auto)
 # - Ref - project_glasswing - Qwen4 UD-IQ4_XS Benchmark Results vs 43GB Baseline (note:93xspmrigupmd7lz0zne) <- 210-225 tok/s vs 87-103 (~2.4x); TTFT 60-107ms; loads 9.7s @262144
+# - Ref - project_glasswing - Qwen4 GSQ-RCO IQ3_S Benchmark Results (note:7u1y2cljvph9qisuilvw) <- 243-257 tok/s warm decode; ~2.6x 43GB baseline; prefill 8650 tok/s; MTP width 2; host experts
 # - Code Map - project_glasswing - NInfer Three-Container Model Switching (note:4ghhuwj6m66njtfzu20d) <- supersedes the two-container map; ALL_CONTAINERS/stop_others; LiteLLM needs restart; plugin NINFER_MODELS is OUTSIDE the repo
 # - Decision - project_glasswing - Qwen4 UD Profile Uses MTP Width 2, DFlash2 Deferred (note:epx43sz0sajutie6qelm) <- DFlash2 a wash at 261666; device expert residency is the top remaining experiment (+17% upstream, unproven)
 # - Session - 2026-12-05 - Qwen4 UD-IQ4_XS Profile Live and Benchmarked (note:f0swcsz1u7sn7uz92gq0); retired checkpoint note:1jaxus9buqd2asc3xv2z (superseded)

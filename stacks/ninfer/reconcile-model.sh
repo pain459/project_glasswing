@@ -51,10 +51,12 @@ PORT_27B="${NINFER_PORT:-18080}"
 PORT_QWEN4="${NINFER_QWEN4_PORT:-18081}"
 PORT_QWEN4UD="${NINFER_QWEN4UD_PORT:-18082}"
 PORT_INKLING2="${NINFER_INKLING2_PORT:-18083}"
+PORT_QWEN4GSQ="${NINFER_QWEN4GSQ_PORT:-18084}"
+PORT_QWEN38UNCENSORED="${NINFER_QWEN38UNCENSORED_PORT:-18085}"
 
 # Every NInfer container, in a fixed order. Exclusivity means exactly one of
 # these is running at any time.
-ALL_CONTAINERS=(glasswing-ninfer glasswing-ninfer-qwen4 glasswing-ninfer-qwen4ud glasswing-ninfer-inkling2)
+ALL_CONTAINERS=(glasswing-ninfer glasswing-ninfer-qwen4 glasswing-ninfer-qwen4ud glasswing-ninfer-inkling2 glasswing-ninfer-qwen4gsq glasswing-ninfer-qwen38uncensored)
 
 # Probe timeouts (seconds). Unreachable = treat as down.
 PROBE_TIMEOUT=3
@@ -69,9 +71,24 @@ MODEL_ID="${1:-}"
 
 container_state() {
   # Returns the docker state of a container: running, exited, or missing.
-  local state
-  state="$(docker inspect --format '{{.State.Status}}' "$1" 2>/dev/null || echo "missing")"
-  echo "$state"
+  #
+  # `docker inspect --format` prints a bare newline to stdout when the object
+  # does not exist (even with stderr silenced), so the old
+  # `... || echo "missing"` produced "\nmissing". That never matched the
+  # `missing)` case in the reconcile switch below, so `make ninfer-model`
+  # silently skipped container creation for any brand-new service. Normalise
+  # whitespace and treat empty output as missing.
+  local raw state
+  if ! raw="$(docker inspect --format '{{.State.Status}}' "$1" 2>/dev/null)"; then
+    echo "missing"
+    return
+  fi
+  state="$(printf '%s' "$raw" | tr -d '[:space:]')"
+  if [[ -z "$state" ]]; then
+    echo "missing"
+  else
+    echo "$state"
+  fi
 }
 
 # --- Resolve the NInfer API key (for /v1/models auth) ----------------------
@@ -154,7 +171,7 @@ if [[ "$MODEL_ID" == "--status" ]]; then
   for c in "${ALL_CONTAINERS[@]}"; do
     printf "%-28s %s\n" "$c" "$(container_state "$c")"
   done
-  for pair in "glasswing-ninfer:$PORT_27B" "glasswing-ninfer-qwen4:$PORT_QWEN4" "glasswing-ninfer-qwen4ud:$PORT_QWEN4UD" "glasswing-ninfer-inkling2:$PORT_INKLING2"; do
+  for pair in "glasswing-ninfer:$PORT_27B" "glasswing-ninfer-qwen4:$PORT_QWEN4" "glasswing-ninfer-qwen4ud:$PORT_QWEN4UD" "glasswing-ninfer-inkling2:$PORT_INKLING2" "glasswing-ninfer-qwen4gsq:$PORT_QWEN4GSQ" "glasswing-ninfer-qwen38uncensored:$PORT_QWEN38UNCENSORED"; do
     c="${pair%%:*}"; p="${pair##*:}"
     if probe_health "http://${HOST_IP}:${p}/health"; then
       printf "  health :%s  UP\n" "$p"
@@ -193,8 +210,20 @@ case "$MODEL_ID" in
     TARGET_SERVICE="ninfer-inkling2"
     PROFILE="inkling2"
     ;;
+  qwen4-35b-a3b-gsq)
+    TARGET_CONTAINER="glasswing-ninfer-qwen4gsq"
+    TARGET_PORT="$PORT_QWEN4GSQ"
+    TARGET_SERVICE="ninfer-qwen4gsq"
+    PROFILE="qwen4gsq"
+    ;;
+  qwen3.8-27b-uncensored)
+    TARGET_CONTAINER="glasswing-ninfer-qwen38uncensored"
+    TARGET_PORT="$PORT_QWEN38UNCENSORED"
+    TARGET_SERVICE="ninfer-qwen38uncensored"
+    PROFILE="qwen38uncensored"
+    ;;
   *)
-    echo "[FAIL] Unknown model ID: $MODEL_ID (expected qwen3.8-27b, qwen3.6-27b, qwen4-35b-a3b, qwen4-35b-a3b-ud, inkling-2-mini)" >&2
+    echo "[FAIL] Unknown model ID: $MODEL_ID (expected qwen3.8-27b, qwen3.6-27b, qwen4-35b-a3b, qwen4-35b-a3b-ud, inkling-2-mini, qwen4-35b-a3b-gsq, qwen3.8-27b-uncensored)" >&2
     exit 2
     ;;
 esac

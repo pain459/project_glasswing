@@ -218,6 +218,114 @@ services:
     networks:
       - glasswing
 
+  # ── ninfer-qwen4gsq ─────────────────────────────────────────────────────
+  # Started only with `--profile qwen4gsq`. Same exclusivity rule as the
+  # other NInfer services: the RTX 4090 has room for one resident model.
+  ninfer-qwen4gsq:
+    extends:
+      file: ../base.yaml
+      service: hardened
+    image: ${NINFER_QWEN4GSQ_IMAGE:-ghcr.io/iamwavecut/ninfer-all:cuda12.9-a7482e79f37b@sha256:21b5b2e4d9d629504dd691b708cb4047f4ad5c068d693c527e159cfd07c89dfc}
+    container_name: glasswing-ninfer-qwen4gsq
+    restart: "no"
+    profiles:
+      - qwen4gsq
+    gpus: all
+    stop_grace_period: 30s
+    ports:
+      - "${NINFER_QWEN4GSQ_BIND_IP:-${GLASSWING_HOST_IP}}:${NINFER_QWEN4GSQ_PORT:-18084}:8080"
+    volumes:
+      - ${NINFER_MODEL_DIR:-/mnt/storage/ninfer/models}:/models:ro
+      - ./config-qwen4gsq:/config:ro
+      - /srv/glasswing/ninfer/cache-qwen4gsq:/cache
+    ulimits:
+      memlock: -1
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      HF_HOME: /cache/huggingface
+      NINFER_API_KEY: ${NINFER_API_KEY:?NINFER_API_KEY is required}
+      # Do NOT set NINFER_IMAGE_ARCH: the GHCR release image ships `multi`
+      # and its entrypoint refuses an explicit sm89.
+    command:
+      - serve
+      - --config
+      - /config/ninfer.ini
+      - --models-preset
+      - /config/models.ini
+      - --api-key
+      - ${NINFER_API_KEY}
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -fsS
+        - http://127.0.0.1:8080/health
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
+    labels:
+      com.glasswing.service: ninfer-qwen4gsq
+      com.glasswing.inference-engine: ninfer
+      com.glasswing.user-facing-models: "1"
+    networks:
+      - glasswing
+
+  # ── ninfer-qwen38uncensored ─────────────────────────────────────────────────────
+  # Started only with `--profile qwen38uncensored`. Same exclusivity rule as the
+  # other NInfer services: the RTX 4090 has room for one resident model.
+  ninfer-qwen38uncensored:
+    extends:
+      file: ../base.yaml
+      service: hardened
+    image: ${NINFER_QWEN38UNCENSORED_IMAGE:-ghcr.io/iamwavecut/ninfer-all:cuda12.9-a7482e79f37b@sha256:21b5b2e4d9d629504dd691b708cb4047f4ad5c068d693c527e159cfd07c89dfc}
+    container_name: glasswing-ninfer-qwen38uncensored
+    restart: "no"
+    profiles:
+      - qwen38uncensored
+    gpus: all
+    stop_grace_period: 30s
+    ports:
+      - "${NINFER_QWEN38UNCENSORED_BIND_IP:-${GLASSWING_HOST_IP}}:${NINFER_QWEN38UNCENSORED_PORT:-18085}:8080"
+    volumes:
+      - ${NINFER_MODEL_DIR:-/mnt/storage/ninfer/models}:/models:ro
+      - ./config-qwen38uncensored:/config:ro
+      - /srv/glasswing/ninfer/cache-qwen38uncensored:/cache
+    ulimits:
+      memlock: -1
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      HF_HOME: /cache/huggingface
+      NINFER_API_KEY: ${NINFER_API_KEY:?NINFER_API_KEY is required}
+      # Do NOT set NINFER_IMAGE_ARCH: the GHCR release image ships `multi`
+      # and its entrypoint refuses an explicit sm89.
+    command:
+      - serve
+      - --config
+      - /config/ninfer.ini
+      - --models-preset
+      - /config/models.ini
+      - --api-key
+      - ${NINFER_API_KEY}
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -fsS
+        - http://127.0.0.1:8080/health
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
+    labels:
+      com.glasswing.service: ninfer-qwen38uncensored
+      com.glasswing.inference-engine: ninfer
+      com.glasswing.user-facing-models: "1"
+    networks:
+      - glasswing
+
 networks:
   glasswing:
     external: true
