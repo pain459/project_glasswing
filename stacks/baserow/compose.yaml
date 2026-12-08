@@ -6,7 +6,7 @@ services:
     extends:
       file: ../base.yaml
       service: hardened
-    image: baserow/baserow:2.4.1
+    image: baserow/baserow:3.0.0
     container_name: glasswing-baserow
 
     ports:
