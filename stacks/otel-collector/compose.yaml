@@ -6,7 +6,7 @@ services:
     extends:
       file: ../base.yaml
       service: base
-    image: otel/opentelemetry-collector-contrib:0.164.0
+    image: otel/opentelemetry-collector-contrib:0.166.0
     container_name: glasswing-otel-collector
     init: true
 
