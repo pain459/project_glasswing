@@ -6,7 +6,7 @@ services:
     extends:
       file: ../base.yaml
       service: base
-    image: surrealdb/surrealdb:v2
+    image: surrealdb/surrealdb:v4
     user: root
 
     command:
@@ -21,6 +21,7 @@ services:
 
     environment:
       SURREAL_EXPERIMENTAL_GRAPHQL: ${SURREAL_EXPERIMENTAL_GRAPHQL:?Required from Infisical}
+      SURREAL_EXPERIMENTAL_UPGRADE_FROM_3X: "true"
       # OTEL integration
       OTEL_SERVICE_NAME: glasswing-open-notebook
 
