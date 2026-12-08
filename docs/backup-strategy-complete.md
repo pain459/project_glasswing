@@ -110,16 +110,11 @@ sudo restic -r /mnt/cold/glasswing-backups/restic \
 
 ### Verify Backup
 ```bash
-# Verify latest backup
-./scripts/backup-verify.sh latest
+# Verify latest backup (auto-unlocks stale locks)
+make backup-verify
 
-# Verify specific backup
-./scripts/backup-verify.sh <snapshot-id>
-
-# Check repository integrity
-sudo restic -r /mnt/cold/glasswing-backups/restic \
-  --password-file /etc/glasswing/backup/restic-password \
-  check
+# Check repository integrity (deep)
+make backup-check
 ```
 
 ### List Backups
@@ -253,13 +248,13 @@ sudo restic -r /mnt/cold/glasswing-backups/restic \
 - **Runbook - project_glasswing - Backup and Recovery Operations** (note:e3cy5g025vspj9ss77f6)
 
 ### Existing Documentation
-- `/home/ravik/src_git/project_glasswing/docs/backup-strategy-summary.md`
-- `/home/ravik/src_git/project_glasswing/docs/backup-strategy-improved.md`
+- `/home/ravik/src_git/project_glasswing/docs/backup-quick-reference.md`
+- `/home/ravik/src_git/project_glasswing/backup/GLASSWING_RESTIC_BACKUP_RUNBOOK.md`
 
 ### Scripts
 - `/home/ravik/src_git/project_glasswing/backup/scripts/backup.sh`
 - `/home/ravik/src_git/project_glasswing/scripts/pre-upgrade-backup.sh`
-- `/home/ravik/src_git/project_glasswing/scripts/backup-verify.sh`
+- `/home/ravik/src_git/project_glasswing/scripts/fix-restic-lock.sh`
 
 ---
 

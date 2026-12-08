@@ -401,8 +401,7 @@ make restart-all     # Infisical, NInfer, TEI, then the other stacks JOBS at a t
 
 `make restart-all` encodes the only ordering that matters: Infisical first
 (every other stack needs its secrets), NInfer and TEI second (the inference and
-embeddings backends), everything else in parallel. `scripts/verify-stacks.sh`
-is the slow alternative — one stack at a time with a health check after each.
+embeddings backends), everything else in parallel.
 
 OpenCode itself is not restored by Compose. Restore or reinstall
 `/home/ravik/.opencode/bin/opencode`, restore

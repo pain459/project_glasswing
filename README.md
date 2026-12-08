@@ -59,7 +59,7 @@ stacks/            One directory per application, each with compose.yaml
 scripts/           Host bootstrap and the Infisical secret wrapper
 backup/            Restic backup controller and recovery runbook
 tests/             Secret injection fixtures
-manual_steps/      Procedures that are intentionally not automated
+manual_steps       Procedures that are intentionally not automated
 Makefile           Stack lifecycle, secrets checks, backup targets
 ```
 

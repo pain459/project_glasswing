@@ -103,7 +103,7 @@ echo ""
 
 # Verify backup
 echo "4. Verifying backup..."
-if ./backup-verify.sh latest; then
+if sudo restic -r "$RESTIC_REPO" --password-file "$RESTIC_PASSWORD" check; then
     echo "   ✅ Backup verification passed"
 else
     echo "   ❌ Backup verification failed"

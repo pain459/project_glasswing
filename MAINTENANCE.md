@@ -1071,10 +1071,6 @@ make restart-all          # Infisical, NInfer, TEI, then the rest JOBS at a time
 make doctor               # confirm nothing came back unhealthy
 ```
 
-`scripts/verify-stacks.sh` still exists for a slower, stack-by-stack
-down/up cycle with a health check after each one; it takes the stack list from
-the Makefile, so it cannot miss a newly added stack.
-
 ### TLS material
 
 Three certificates are host-local and gitignored, so they are recreated on a
@@ -1103,8 +1099,8 @@ a certificate does not cover `GLASSWING_HOST_IP` or expires within 21 days, and
 7. Regenerate the access map: `make access` (doctor and ACCESS.md are the cross-checks)
 8. Commit everything to git
 
-`make restart-all` and `scripts/verify-stacks.sh` both enumerate
-`stacks/*/compose.yaml`, so a new stack needs no central registration.
+`make restart-all` enumerates `stacks/*/compose.yaml`, so a new stack
+needs no central registration.
 
 ---
 
@@ -1204,7 +1200,7 @@ Send `/ping` to check if the bot is alive and whether Paperless is reachable.
 | Trigger automated updates | `./scripts/update-stacks.sh` |
 | Bump image version | `./scripts/bump-image.sh <stack> <old> <new>` |
 | Inspect running images | `./scripts/inspect-images.sh` |
-| Verify all stacks | `make doctor` (fast) or `./scripts/verify-stacks.sh` (stack-by-stack) |
+| Verify all stacks | `make doctor` (fast) or `make restart-all` (reconcile) |
 | Rebuild / restore | [REBUILD.md](REBUILD.md) / [DR_RUNBOOK.md](DR_RUNBOOK.md) |
 | GPU preflight | `make ai-preflight` |
 | Dagu Web UI | `http://192.168.68.62:3014` |

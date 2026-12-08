@@ -102,8 +102,8 @@
 ## Upgrade: <old_version> → <new_version>
 
 ### Pre-Upgrade Steps
-1. Create backup: `./scripts/pre-upgrade-backup.sh <service>`
-2. Verify backup: `./scripts/backup-verify.sh`
+1. Create backup: `make backup-service SERVICE=<service>`
+2. Verify backup: `make backup-verify`
 3. Document current state: `make status STACK=<service>`
 
 ### Upgrade Steps
@@ -113,7 +113,7 @@
 
 ### Rollback Steps
 1. Revert commit: `git revert <commit-sha>`
-2. Restore backup: `./scripts/backup-restore.sh <service>`
+2. Restore backup: `make backup-restore SNAPSHOT=<id>`
 3. Deploy: `make up STACK=<service>`
 4. Verify: `make check STACK=<service>`
 ```
@@ -170,39 +170,34 @@
 
 ---
 
-## 🛠️ Tools and Scripts
+## 🛠️ Tools and Commands
 
-### Backup Scripts
+> The one-off upgrade scripts from the 2026-12-08 session were removed
+> during the repo cleanup. The durable procedures now live in the Makefile
+> and the backup runbook (`backup/GLASSWING_RESTIC_BACKUP_RUNBOOK.md`).
 
-1. **`scripts/pre-upgrade-backup.sh`**
+### Backup Commands
+
+1. **`make backup-service SERVICE=<name>`** (`scripts/pre-upgrade-backup.sh`)
    - Creates service-specific backup
    - Creates full system backup
    - Verifies backup integrity
    - Fails if backup is invalid
 
-2. **`scripts/backup-verify.sh`**
-   - Checks backup exists and is not empty
-   - Verifies critical files are present
-   - Checks repository integrity
-   - Provides restore instructions
+2. **`make backup-verify`**
+   - Checks repository integrity (auto-unlocks stale locks)
 
-3. **`scripts/check-restore-notebook-backup.sh`**
-   - Checks backup contents
-   - Verifies Open Notebook data
-   - Provides restore instructions
+3. **`make backup-list` / `make backup-latest`**
+   - Lists snapshots for restore decisions
 
-4. **`scripts/restore-open-notebook-v2.sh`**
-   - Restores Open Notebook to v2
-   - Handles database corruption
-   - Fixes permissions
+4. **`make backup-restore SNAPSHOT=<id>`**
+   - Restores a snapshot to `/tmp/glasswing-restore`
 
-### Upgrade Scripts
+### Upgrade Procedure
 
-1. **`scripts/upgrade-phase0.sh`** - Preparation and backup verification
-2. **`scripts/upgrade-phase1.sh`** - Critical infrastructure upgrades
-3. **`scripts/upgrade-phase2.sh`** - AI/ML service upgrades
-4. **`scripts/upgrade-phase3.sh`** - Application stack upgrades
-5. **`scripts/upgrade-phase4.sh`** - Verification and cleanup
+Upgrades are done per-stack with the standard flow:
+`make backup-service` → bump version → `make up STACK=<name>` → `make check STACK=<name>`.
+Rollback: `git revert` + `make backup-restore` + `make up`.
 
 ---
 
@@ -335,10 +330,10 @@
 
 ```bash
 # 1. Create and verify backup
-./scripts/pre-upgrade-backup.sh <service-name>
+make backup-service SERVICE=<service-name>
 
 # 2. Verify backup
-./scripts/backup-verify.sh
+make backup-verify
 
 # 3. Document current state
 make status STACK=<service>
@@ -377,23 +372,21 @@ make check STACK=<service>
 
 ## 📚 Documentation
 
-### Upgrade Documents
-
-- `UPGRADE_FINAL_REPORT_WITH_LESSONS.md` - Complete upgrade report with incident analysis
-- `UPGRADE_FINAL_REPORT.md` - Final upgrade summary
-- `UPGRADE_COMPLETE_FINAL.md` - Comprehensive upgrade summary
-- `docs/open-notebook-upgrade-guide.md` - SurrealDB upgrade guide
+> The one-off `UPGRADE_*.md` reports and `docs/open-notebook-upgrade-guide.md`
+> were removed during the 2026-12-08 repo cleanup. This document is the
+> durable record; session detail lives in Open Notebook.
 
 ### Backup Documents
 
-- `docs/backup-strategy-improved.md` - Complete backup strategy
-- `docs/backup-strategy-summary.md` - Executive summary
+- `docs/backup-strategy-complete.md` - Complete backup strategy
+- `docs/backup-quick-reference.md` - Quick command reference
+- `backup/GLASSWING_RESTIC_BACKUP_RUNBOOK.md` - Restic scope, encryption, restore procedures
 
-### Scripts
+### Commands
 
-- `scripts/pre-upgrade-backup.sh` - Pre-upgrade backup
-- `scripts/backup-verify.sh` - Backup verification
-- `scripts/upgrade-phase*.sh` - Phased upgrade scripts
+- `make backup-service SERVICE=<name>` - Pre-upgrade backup (`scripts/pre-upgrade-backup.sh`)
+- `make backup-verify` - Backup verification
+- `make backup-restore SNAPSHOT=<id>` - Restore a snapshot
 
 ---
 
@@ -461,18 +454,18 @@ make check STACK=<service>
 
 ### Tools
 
-- Use `scripts/pre-upgrade-backup.sh` before each upgrade
-- Use `scripts/backup-verify.sh` to verify backups
-- Use `scripts/upgrade-phase*.sh` for systematic upgrades
+- Use `make backup-service SERVICE=<name>` before each upgrade
+- Use `make backup-verify` to verify backups
+- Use `make backup-restore SNAPSHOT=<id>` to roll back
 - Use `make check STACK=<service>` to verify health
 - Use `make logs STACK=<service>` to monitor logs
 
 ### Documentation
 
-- Review `UPGRADE_FINAL_REPORT_WITH_LESSONS.md` for incident details
-- Review `docs/backup-strategy-improved.md` for backup strategy
-- Review `docs/open-notebook-upgrade-guide.md` for SurrealDB upgrade
-- Review `docs/backup-strategy-summary.md` for quick reference
+- Review `docs/backup-strategy-complete.md` for backup strategy
+- Review `docs/backup-quick-reference.md` for quick command reference
+- Review `backup/GLASSWING_RESTIC_BACKUP_RUNBOOK.md` for restore procedures
+- Session detail lives in Open Notebook (project_glasswing notebook)
 
 ---
 
