@@ -6,7 +6,7 @@ services:
     extends:
       file: ../base.yaml
       service: base
-    image: henrygd/beszel:0.21.1
+    image: henrygd/beszel:0.21.2
     container_name: glasswing-beszel
 
     environment:
