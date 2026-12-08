@@ -9,7 +9,7 @@ services:
     # Dagu is a self-hosted workflow orchestrator: schedule cron jobs, run
     # scripts, trigger APIs, and review outputs via a built-in Web UI.
     # Single binary, file-backed state, no external database required.
-    image: ghcr.io/dagucloud/dagu:2.24.0
+    image: ghcr.io/dagucloud/dagu:2.28.1
     container_name: glasswing-dagu
     init: true
 
