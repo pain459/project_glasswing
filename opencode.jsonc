@@ -61,6 +61,28 @@
           }
         }
       }
+    },
+    // uncensored_art: a vision-capable uncensored orchestrator (Inkling 2 Mini
+    // Uncensored on llama.cpp) reached directly, NOT through LiteLLM. Selecting
+    // this model boots the whole uncensored-art stack (orchestrator + local
+    // image engine) via the ninfer-autoswitch plugin; selecting any other model
+    // stops it. The image engine is invoked by the agent through a local shell
+    // script, not as a chat model.
+    "uncensored-art": {
+      "name": "Uncensored Art (Inkling 2 Mini Uncensored, local)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://192.168.68.62:18086/v1"
+      },
+      "models": {
+        "inkling-2-mini-uncensored": {
+          "name": "Inkling 2 Mini Uncensored (AD-IQ3_S, vision)",
+          "limit": {
+            "context": 16384,
+            "output": 8192
+          }
+        }
+      }
     }
   }
 }

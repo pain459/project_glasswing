@@ -40,6 +40,7 @@ export DOCKER_GID := $(shell stat -c '%g' /var/run/docker.sock 2>/dev/null)
         secrets-check secrets-injection-check secrets-plan network netcheck docker-pool doctor access access-check \
         certificates certificates-check mcp-preflight situation \
         gpu-ninfer gpu-status ninfer-model ninfer-status \
+        uncensored-art-up uncensored-art-down uncensored-art-status \
         release-status release-bump release-apply release-rollback release-diff release-history release-sync \
         release-build release-bundle release-deploy release-list release-cleanup \
 
@@ -372,6 +373,18 @@ ninfer-model:
 # Show which NInfer container is running and its health.
 ninfer-status:
 	@./stacks/ninfer/reconcile-model.sh --status
+
+# Boot/stop the uncensored_art stack (Inkling 2 Mini Uncensored orchestrator +
+# Qwen-Image-2.1-Turbo image engine) as a unit. Invoked by the global OpenCode
+# plugin (ninfer-autoswitch) when the uncensored-art model is selected.
+uncensored-art-up:
+	@./stacks/uncensored-art/reconcile-uncensored-art.sh up
+
+uncensored-art-down:
+	@./stacks/uncensored-art/reconcile-uncensored-art.sh down
+
+uncensored-art-status:
+	@./stacks/uncensored-art/reconcile-uncensored-art.sh status
 
 
 # --------------------------------------------------

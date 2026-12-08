@@ -1,0 +1,141 @@
+name: glasswing-uncensored-art
+
+# Uncensored art stack: a vision-capable uncensored chat orchestrator (Inkling
+# 2 Mini Uncensored AD-IQ3_S on llama.cpp) plus a fully local image engine
+# (Qwen-Image-2.1-Turbo, natively uncensored, on stable-diffusion.cpp).
+#
+# Both services share the single RTX 4090. The orchestrator keeps its MoE
+# expert layers for blocks 0-5 and 18-23 on CPU (-ot) so the image engine has
+# VRAM headroom; the image engine keeps its text encoder in RAM
+# (--params-backend te=cpu) and tiles the VAE.
+#
+# Lifecycle: this stack is booted/stopped as a unit by the reconcile trigger
+# (see reconcile-uncensored-art.sh). It is NOT a NInfer model and is not routed
+# through LiteLLM; the orchestrator is reached directly on its port.
+
+services:
+  # ── Orchestrator: Inkling 2 Mini Uncensored (llama.cpp server) ──────────
+  orchestrator:
+    extends:
+      file: ../base.yaml
+      service: hardened
+    image: ${UNCENSORED_ART_LLAMACPP_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda}
+    container_name: glasswing-uncensored-art-orchestrator
+    restart: unless-stopped
+    gpus: all
+    stop_grace_period: 30s
+    ports:
+      - "${UNCENSORED_ART_ORCH_BIND_IP:-${GLASSWING_HOST_IP}}:${UNCENSORED_ART_ORCH_PORT:-18086}:8080"
+    volumes:
+      - ${UNCENSORED_ART_MODEL_DIR:-/mnt/storage/uncensored-art/models}:/models:ro
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    command:
+      - /app/llama-server
+      - --model
+      - /models/orchestrator/Inkling-2-Mini-Uncensored-AD-IQ3_S.gguf
+      - --mmproj
+      - /models/orchestrator/mmproj-Inkling-2-Mini-Uncensored-F16.gguf
+      # Keep the looped-MoE expert layers for blocks 0-5 and 18-23 on CPU so
+      # the image engine has VRAM headroom on the shared RTX 4090.
+      - -ot
+      - blk\.(0-5|1[89]|2[0-3])\.ffn_.*_exps=CPU
+      - -ngl
+      - "99"
+      - --no-mmproj-offload
+      - -fa
+      - "on"
+      - -c
+      - "16384"
+      - -ub
+      - "256"
+      - --jinja
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -fsS
+        - http://127.0.0.1:8080/health
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
+    labels:
+      com.glasswing.service: uncensored-art-orchestrator
+      com.glasswing.inference-engine: llama.cpp
+    networks:
+      - glasswing
+
+  # ── Image engine: Qwen-Image-2.1-Turbo (stable-diffusion.cpp server) ────
+  images:
+    extends:
+      file: ../base.yaml
+      service: hardened
+    image: ${UNCENSORED_ART_SD_IMAGE:-ghcr.io/leejet/stable-diffusion.cpp:master-cuda}
+    container_name: glasswing-uncensored-art-images
+    restart: unless-stopped
+    gpus: all
+    stop_grace_period: 30s
+    ports:
+      - "${UNCENSORED_ART_IMG_BIND_IP:-${GLASSWING_HOST_IP}}:${UNCENSORED_ART_IMG_PORT:-18087}:7860"
+    volumes:
+      - ${UNCENSORED_ART_MODEL_DIR:-/mnt/storage/uncensored-art/models}:/models:ro
+      - ${UNCENSORED_ART_OUTPUT_DIR:-/srv/glasswing/uncensored-art/output}:/output
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    command:
+      - /sd-server
+      - --diffusion-model
+      - /models/images/qwen-image-2.1-turbo-Q4_K_M.gguf
+      - --llm
+      - /models/images/text_encoders/qwen3vl_8b_int8_convrot.safetensors
+      - --llm_vision
+      - /models/images/mmproj-Qwen3VL-8B-Instruct-F16.gguf
+      - --vae
+      - /models/images/vae/qwen_image_2.1_vae_bf16.safetensors
+      # Text encoder stays in RAM; diffusion model + VAE on GPU with tiling.
+      - --params-backend
+      - te=cpu
+      - --vae-tiling
+      - --offload-to-cpu
+      # Turbo: fixed 8-step schedule, CFG 1, euler.
+      - --sigmas
+      - qwen-image-2.1-turbo
+      - --steps
+      - "8"
+      - --cfg-scale
+      - "1.0"
+      - --sampling-method
+      - euler
+      - --listen-ip
+      - 0.0.0.0
+      - --listen-port
+      - "7860"
+    # sd-server exposes no /health endpoint and the image has no curl/wget/nc.
+    # Use a bash /dev/tcp connect check against the listening port instead.
+    healthcheck:
+      test:
+        - CMD
+        - /bin/bash
+        - -c
+        - exec 3<>/dev/tcp/127.0.0.1/7860
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    labels:
+      com.glasswing.service: uncensored-art-images
+      com.glasswing.inference-engine: stable-diffusion.cpp
+    networks:
+      - glasswing
+
+networks:
+  glasswing:
+    name: ${GLASSWING_NETWORK:-glasswing}
+    external: true
