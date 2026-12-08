@@ -15,7 +15,7 @@ services:
     extends:
       file: ../base.yaml
       service: base
-    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.5
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.10
     container_name: glasswing-tei
 
     ports:
