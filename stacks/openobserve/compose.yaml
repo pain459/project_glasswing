@@ -6,7 +6,7 @@ services:
     extends:
       file: ../base.yaml
       service: hardened
-    image: public.ecr.aws/zinclabs/openobserve:v1.1.2
+    image: public.ecr.aws/zinclabs/openobserve:v1.2.0
     container_name: glasswing-openobserve
 
     ports:
