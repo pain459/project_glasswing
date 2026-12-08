@@ -6,7 +6,7 @@ services:
     extends:
       file: ../base.yaml
       service: hardened
-    image: ghcr.io/sikamikanikobg/patzer:7.19.0
+    image: ghcr.io/sikamikanikobg/patzer:7.27.0
     container_name: glasswing-patzer
 
     ports:
