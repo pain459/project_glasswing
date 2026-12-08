@@ -6,7 +6,7 @@ services:
     extends:
       file: ../base.yaml
       service: hardened
-    image: portainer/portainer-ce:2.45.3
+    image: portainer/portainer-ce:2.45.4
     container_name: glasswing-portainer
 
     command:
