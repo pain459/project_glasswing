@@ -91,6 +91,20 @@ help:
 	@echo "make release-list                 List available release bundles"
 	@echo "make release-cleanup KEEP=n       Remove old releases (keep last n, default 5)"
 	@echo ""
+	@echo "Backup & Recovery:"
+	@echo "make backup                       Full system backup (stops containers, backs up, restarts)"
+	@echo "make backup-incremental           Incremental backup (faster, only changed data)"
+	@echo "make backup-service SERVICE=name  Service-specific backup (pre-upgrade)"
+	@echo "make backup-verify                Verify backup integrity"
+	@echo "make backup-list                  List all backups"
+	@echo "make backup-latest                List latest backup"
+	@echo "make backup-status                Show backup status and statistics"
+	@echo "make backup-stats                 Show detailed backup statistics"
+	@echo "make backup-check                 Check repository integrity"
+	@echo "make backup-retention             Apply retention policy (7d/4w/6m)"
+	@echo "make backup-restore SNAPSHOT=id   Restore backup to /tmp/glasswing-restore"
+	@echo "make backup-forget SNAPSHOT=id    Remove specific snapshot"
+	@echo ""
 	@echo "Optional: INFISICAL_PATH=/custom/path (default /<stack>)"
 	@echo "Optional: stacks/<name>/pre-up.sh and post-up.sh run automatically with make up"
 
@@ -407,27 +421,102 @@ situation:
 # Glasswing unified Restic backups
 # --------------------------------------------------
 
-.PHONY: backup backup-list backup-check backup-retention
+.PHONY: backup backup-full backup-incremental backup-service backup-verify \
+        backup-list backup-check backup-retention backup-restore backup-status \
+        backup-stats backup-forget
 
 RESTIC_REPO := /mnt/cold/glasswing-backups/restic
 RESTIC_PASSWORD := /etc/glasswing/backup/restic-password
+BACKUP_MOUNT := /mnt/cold
+BACKUP_UUID := 9070ff10-5016-4b6f-a148-b5ed1ad61ae6
 
+# Full system backup (stops containers, backs up everything, restarts)
 backup:
+	@echo "========================================"
+	@echo " Glasswing - Full System Backup"
+	@echo "========================================"
+	@echo ""
 	@sudo bash backup/scripts/backup.sh
-
-backup-list:
+	@echo ""
+	@echo "[INFO] Verifying backup..."
 	@sudo env \
 	  RESTIC_REPOSITORY=$(RESTIC_REPO) \
 	  RESTIC_PASSWORD_FILE=$(RESTIC_PASSWORD) \
-	  restic snapshots --tag glasswing-full
-
-backup-check:
+	  restic unlock 2>/dev/null || true
 	@sudo env \
 	  RESTIC_REPOSITORY=$(RESTIC_REPO) \
 	  RESTIC_PASSWORD_FILE=$(RESTIC_PASSWORD) \
 	  restic check
+	@echo "[PASS] Full backup completed and verified"
 
+# Incremental backup (faster, only changed data)
+backup-incremental:
+	@echo "[INFO] Creating incremental backup..."
+	@sudo env \
+	  RESTIC_REPOSITORY=$(RESTIC_REPO) \
+	  RESTIC_PASSWORD_FILE=$(RESTIC_PASSWORD) \
+	  restic backup \
+	    --host pathfinder \
+	    --tag glasswing-incremental \
+	    --tag $$(date +%Y%m%d) \
+	    /var/lib/docker/volumes \
+	    /home/ravik/src_git/project_glasswing \
+	    /etc/glasswing
+	@echo "[PASS] Incremental backup completed"
+
+# Service-specific backup
+backup-service:
+	@if [ -z "$(SERVICE)" ]; then \
+	  echo "[FAIL] Usage: make backup-service SERVICE=<name>"; \
+	  echo ""; \
+	  echo "Example: make backup-service SERVICE=open-notebook"; \
+	  exit 1; \
+	fi
+	@echo "========================================"
+	@echo " Glasswing - Service Backup: $(SERVICE)"
+	@echo "========================================"
+	@echo ""
+	@sudo ./scripts/pre-upgrade-backup.sh $(SERVICE)
+	@echo ""
+	@echo "[PASS] Service backup completed for $(SERVICE)"
+
+# Verify latest backup
+backup-verify:
+	@echo "[INFO] Verifying backup integrity..."
+	@sudo env \
+	  RESTIC_REPOSITORY=$(RESTIC_REPO) \
+	  RESTIC_PASSWORD_FILE=$(RESTIC_PASSWORD) \
+	  restic unlock 2>/dev/null || true
+	@sudo env \
+	  RESTIC_REPOSITORY=$(RESTIC_REPO) \
+	  RESTIC_PASSWORD_FILE=$(RESTIC_PASSWORD) \
+	  restic check
+	@echo "[PASS] Backup verification passed"
+
+# List all backups
+backup-list:
+	@sudo env \
+	  RESTIC_REPOSITORY=$(RESTIC_REPO) \
+	  RESTIC_PASSWORD_FILE=$(RESTIC_PASSWORD) \
+	  restic snapshots
+
+# List latest backup
+backup-latest:
+	@sudo env \
+	  RESTIC_REPOSITORY=$(RESTIC_REPO) \
+	  RESTIC_PASSWORD_FILE=$(RESTIC_PASSWORD) \
+	  restic snapshots --latest 1
+
+# Check repository integrity
+backup-check:
+	@sudo env \
+	  RESTIC_REPOSITORY=$(RESTIC_REPO) \
+	  RESTIC_PASSWORD_FILE=$(RESTIC_PASSWORD) \
+	  restic check --read-data
+
+# Apply retention policy
 backup-retention:
+	@echo "[INFO] Applying retention policy..."
 	@sudo env \
 	  RESTIC_REPOSITORY=$(RESTIC_REPO) \
 	  RESTIC_PASSWORD_FILE=$(RESTIC_PASSWORD) \
@@ -438,6 +527,64 @@ backup-retention:
 	    --keep-weekly 4 \
 	    --keep-monthly 6 \
 	    --prune
+	@echo "[PASS] Retention policy applied"
+
+# Restore backup
+backup-restore:
+	@if [ -z "$(SNAPSHOT)" ]; then \
+	  echo "[FAIL] Usage: make backup-restore SNAPSHOT=<id>"; \
+	  echo ""; \
+	  echo "List available snapshots: make backup-list"; \
+	  exit 1; \
+	fi
+	@echo "[INFO] Restoring snapshot $(SNAPSHOT)..."
+	@sudo env \
+	  RESTIC_REPOSITORY=$(RESTIC_REPO) \
+	  RESTIC_PASSWORD_FILE=$(RESTIC_PASSWORD) \
+	  restic restore $(SNAPSHOT) --target /tmp/glasswing-restore
+	@echo "[PASS] Restore completed to /tmp/glasswing-restore"
+	@echo ""
+	@echo "[INFO] To restore specific paths:"
+	@echo "  sudo cp -r /tmp/glasswing-restore/var/lib/docker/volumes/* /var/lib/docker/volumes/"
+	@echo "  sudo cp -r /tmp/glasswing-restore/home/ravik/src_git/project_glasswing/* ~/src_git/project_glasswing/"
+
+# Backup status
+backup-status:
+	@echo "========================================"
+	@echo " Glasswing - Backup Status"
+	@echo "========================================"
+	@echo ""
+	@echo "[INFO] Latest backups:"
+	@sudo env \
+	  RESTIC_REPOSITORY=$(RESTIC_REPO) \
+	  RESTIC_PASSWORD_FILE=$(RESTIC_PASSWORD) \
+	  restic snapshots --latest 5
+	@echo ""
+	@echo "[INFO] Repository statistics:"
+	@sudo env \
+	  RESTIC_REPOSITORY=$(RESTIC_REPO) \
+	  RESTIC_PASSWORD_FILE=$(RESTIC_PASSWORD) \
+	  restic stats
+
+# Backup statistics
+backup-stats:
+	@sudo env \
+	  RESTIC_REPOSITORY=$(RESTIC_REPO) \
+	  RESTIC_PASSWORD_FILE=$(RESTIC_PASSWORD) \
+	  restic stats --mode raw-data
+
+# Forget specific snapshots
+backup-forget:
+	@if [ -z "$(SNAPSHOT)" ]; then \
+	  echo "[FAIL] Usage: make backup-forget SNAPSHOT=<id>"; \
+	  exit 1; \
+	fi
+	@echo "[INFO] Removing snapshot $(SNAPSHOT)..."
+	@sudo env \
+	  RESTIC_REPOSITORY=$(RESTIC_REPO) \
+	  RESTIC_PASSWORD_FILE=$(RESTIC_PASSWORD) \
+	  restic forget $(SNAPSHOT) --prune
+	@echo "[PASS] Snapshot removed"
 
 
 # --------------------------------------------------
