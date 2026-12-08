@@ -65,3 +65,13 @@
 # MODEL ONBOARDING (2026-12-05, main 4552608; pushed): skill + executor split.
 # - Runbook - project_glasswing - Onboard a NInfer Model (note:jeft2e0ygbyrfg91lkky) <- skill drives, scripts/ninfer-onboard.sh executes; JSON on stdin; never starts a container
 # - Skill: .opencode/skills/ninfer-model/SKILL.md (registered as ninfer-model) <- research/propose/download/verify; hard rule: propose BEFORE downloading, never auto-start
+#
+# BACKUP SYSTEM (2026-12-08, main d756c8d; pushed): unified restic backups via Makefile.
+# - Ref - project_glasswing - Comprehensive Backup Strategy (note:scfzojooc3myx4wib30l) <- make backup* targets, retention, restic repo layout
+# - Runbook - project_glasswing - Backup and Recovery Operations (note:e3cy5g025vspj9ss77f6) <- backup/restore procedures
+# - Gotcha - project_glasswing - Restic Stale Lock Issue (note:8igmz3nkwejx4p44wtbl) <- Makefile auto-unlocks; scripts/fix-restic-lock.sh
+# - Session - 2026-12-08 - Glasswing Backup System Implementation (note:31sxuxa3u8q1u9c4die3)
+#
+# REPO CLEANUP (2026-12-08, main f4f7c2a; pushed): removed 47 files (~2.38M lines), 63GB releases/.
+# - Session - 2026-12-08 - Repo Cleanup Execution (note:qtr4ns5dnqaqk7smpnwg) <- what was deleted and why; 96MB JSON left in history (user declined purge)
+# - Checkpoint - 2026-12-08 - Repo Cleanup Survey (note:e2jximmoofv7laoi7vpr) [superseded]
