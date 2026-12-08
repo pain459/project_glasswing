@@ -6,7 +6,7 @@ services:
     extends:
       file: ../base.yaml
       service: hardened
-    image: timberio/vector:0.60.0-debian
+    image: timberio/vector:0.63.0-debian
     container_name: glasswing-vector
 
     command:
