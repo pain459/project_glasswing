@@ -6,7 +6,7 @@ services:
     extends:
       file: ../base.yaml
       service: hardened
-    image: ghcr.io/gethomepage/homepage:v2.7.0
+    image: ghcr.io/gethomepage/homepage:v2.9.1
 
     # Homepage needs root to access /var/run/docker.sock for container health monitoring
     user: "0:0"
