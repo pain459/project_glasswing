@@ -1,0 +1,66 @@
+# Glasswing dreaming — offline memory consolidation (agent dreaming).
+#
+# One-shot worker, pattern-copied from stacks/situation/: it is invoked on
+# schedule by stacks/dagu/dags/dreaming.yaml or manually via `make dream`.
+# It never runs as a long-lived service and never touches containers.
+
+name: glasswing-dreaming
+
+services:
+  dreamer:
+    extends:
+      file: ../base.yaml
+      service: base
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: glasswing/dreaming:latest
+    container_name: glasswing-dreaming
+    init: true
+
+    # One-shot worker: runs the dream cycle, writes digests, exits.
+    restart: "no"
+
+    environment:
+      TZ: ${GLASSWING_TZ:?Required from Infisical}
+
+      # Open Notebook (the ledger) — required
+      OPEN_NOTEBOOK_URL: ${OPEN_NOTEBOOK_URL:-http://open_notebook:5055}
+      OPEN_NOTEBOOK_PASSWORD: ${OPEN_NOTEBOOK_PASSWORD:?Required from Infisical}
+
+      # LiteLLM (preferred inference path, cost ledger)
+      LITELLM_URL: ${LITELLM_URL:-http://glasswing-litellm:4000}
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-}
+
+      # NInfer (residency probe + direct inference fallback)
+      NINFER_API_KEY: ${NINFER_API_KEY:-}
+
+      # Dream cycle configuration (defaults live in dream.py / README.md)
+      DREAM_MODE: ${DREAM_MODE:-full}
+      DREAM_MODEL: ${DREAM_MODEL:-}
+      DREAM_NOTEBOOKS: ${DREAM_NOTEBOOKS:-}
+      DREAM_EXCLUDE: ${DREAM_EXCLUDE:-}
+      DREAM_MIN_AGE_DAYS: ${DREAM_MIN_AGE_DAYS:-30}
+      DREAM_MAX_NOTES: ${DREAM_MAX_NOTES:-30}
+      DREAM_MAX_CALLS: ${DREAM_MAX_CALLS:-8}
+      DREAM_WAIT_SECONDS: ${DREAM_WAIT_SECONDS:-1800}
+      DREAM_TIMEOUT: ${DREAM_TIMEOUT:-3600}
+      DREAM_FORCE: ${DREAM_FORCE:-0}
+
+    # No published ports — this is a worker, not a service.
+    # No Docker socket — the dreamer only needs HTTP.
+
+    pids_limit: 32
+    mem_limit: 256m
+
+    labels:
+      com.glasswing.service: dreaming
+      com.glasswing.category: automation
+
+    networks:
+      - glasswing
+
+networks:
+  glasswing:
+    name: ${GLASSWING_NETWORK:-glasswing}
+    external: true

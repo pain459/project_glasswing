@@ -75,3 +75,11 @@
 # REPO CLEANUP (2026-12-08, main f4f7c2a; pushed): removed 47 files (~2.38M lines), 63GB releases/.
 # - Session - 2026-12-08 - Repo Cleanup Execution (note:qtr4ns5dnqaqk7smpnwg) <- what was deleted and why; 96MB JSON left in history (user declined purge)
 # - Checkpoint - 2026-12-08 - Repo Cleanup Survey (note:e2jximmoofv7laoi7vpr) [superseded]
+#
+# AGENT DREAMING (2026-12-20, uncensored_art 081bd42; NEW stack stacks/dreaming + Dagu DAG dreaming.yaml 30 3 * * *; idle-gated nightly memory consolidation):
+# - Ref - project_glasswing - Memory Trifecta Protocol (note:kox83r4irmj6ztrz13n0) <- open-notebook=ledger, serena=symbols, dreaming=consolidator; boundaries; reads stay on the ledger
+# - Decision - project_glasswing - Agent Dreaming Integration (note:09dkuvzwwf21wr1yb4ut) <- idle-gated on resident model; ALL active notebooks; LiteLLM path; selected-model reuse; never deletes
+# - Ref - project_glasswing - Agent Dreaming Research (note:5qcunmp0rph7wqef8po4) <- patterns: sleep-time compute, reflection trees, region replacement, sleep gating
+# - Code Map - project_glasswing - Dreaming Stack (note:ha986c8hdhacoa9mwu6c) <- dream.py pipeline; idle gate via NInfer residency; writeback = digest + supersede + index refresh
+# - Session - 2026-12-20 - Agent Dreaming Research and Phase 1 Build (note:9wnr9tjfwsmalpbk2sw0)
+# Trigger: make dream (DREAM_MODE=plan-only|dry-run|full; DREAM_MIN_AGE_DAYS default 30); secrets: Infisical /dreaming (registered 2026-12-20); plan-only verified live.

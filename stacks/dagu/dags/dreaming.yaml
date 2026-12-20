@@ -1,0 +1,52 @@
+# Agent Dreaming — nightly memory consolidation
+#
+# Runs the Glasswing dreaming cycle every night at 03:30: consolidates aged
+# Session/Checkpoint notes across all active Open Notebook notebooks into
+# Digest notes (with provenance), marks sources superseded, and refreshes
+# index notes. Details: stacks/dreaming/README.md and the Decision/Ref notes
+# in the project_glasswing Open Notebook notebook.
+#
+# How it works:
+#   1. Builds the dreaming image (if not already built).
+#   2. Runs the worker with secrets injected from Infisical (/dreaming).
+#   3. The worker waits for the resident NInfer model to go idle (NInfer
+#      auto-suspends after 300s), consolidates using that model via
+#      LiteLLM (fallback: direct NInfer), and writes digests. If no model
+#      container is resident, it skips — it never starts containers.
+#
+# On-demand: `make dream` (see Makefile), or run this DAG from the Dagu UI.
+
+name: dreaming
+description: "Nightly agent dreaming: consolidate Open Notebook memory into digests"
+
+schedule:
+  - "30 3 * * *"        # Nightly, 03:30 (avoids the Sunday 05:00 image update)
+overlap_policy: skip     # Skip if previous run is still active
+
+steps:
+  # Build the dreaming image (idempotent — skips if already built)
+  - id: build
+    run: |
+      cd /home/ravik/src_git/project_glasswing
+      docker build -q -t glasswing/dreaming:latest stacks/dreaming/ 2>/dev/null || true
+    timeout_sec: 120
+
+  # Run the dream cycle with secrets injected from Infisical
+  - id: run_dream
+    run: |
+      cd /home/ravik/src_git/project_glasswing
+      # Single-quoted bash -c defers $VAR expansion until after with-infisical.sh
+      # has exported the secrets. Expanding in the outer shell would pass empties.
+      ./scripts/with-infisical.sh /dreaming stacks/dreaming/secrets.list -- \
+        bash -c 'docker run --rm \
+          --network glasswing \
+          --memory 256m \
+          --pids-limit 32 \
+          -e OPEN_NOTEBOOK_PASSWORD \
+          -e LITELLM_MASTER_KEY \
+          -e NINFER_API_KEY \
+          -e TZ="$GLASSWING_TZ" \
+          -e OPEN_NOTEBOOK_URL="http://open_notebook:5055" \
+          -e LITELLM_URL="http://glasswing-litellm:4000" \
+          glasswing/dreaming:latest'
+    timeout_sec: 5400   # 90 min max: idle wait + synthesis + writeback

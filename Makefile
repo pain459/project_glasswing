@@ -38,7 +38,7 @@ export DOCKER_GID := $(shell stat -c '%g' /var/run/docker.sock 2>/dev/null)
 
 .PHONY: help up down restart rebuild update logs ps check infisical homepage core status \
         secrets-check secrets-injection-check secrets-plan network netcheck docker-pool doctor access access-check \
-        certificates certificates-check mcp-preflight situation \
+        certificates certificates-check mcp-preflight situation dream \
         gpu-ninfer gpu-status ninfer-model ninfer-status \
         uncensored-art-up uncensored-art-down uncensored-art-status \
         release-status release-bump release-apply release-rollback release-diff release-history release-sync \
@@ -67,6 +67,7 @@ help:
 	@echo "make secrets-injection-check      Verify test-secret injection"
 	@echo "make doctor                       Preflight Docker pool, ports, orphans, restart loops"
 	@echo "make situation                    Run the situation brief now (Telegram)"
+	@echo "make dream                        Run the dreaming cycle now (DREAM_MODE=plan-only|dry-run|full)"
 	@echo "make network                      Create the shared 'glasswing' bridge network"
 	@echo "make docker-pool                  Widen the Docker address pool (sudo, restarts Docker)"
 	@echo "make access                       Regenerate ACCESS.md from compose port bindings"
@@ -428,6 +429,54 @@ situation:
 	    glasswing/situation:latest'; \
 	echo ""; \
 	echo "[PASS] Situation brief delivered"
+
+
+# --------------------------------------------------
+# Agent dreaming (on-demand)
+# --------------------------------------------------
+
+# Run the dreaming cycle now: build the image (if needed), inject secrets,
+# and run the worker. The nightly schedule lives in stacks/dagu/dags/dreaming.yaml.
+#
+# Overrides (all optional):
+#   DREAM_MODE=plan-only|dry-run|full   (default: full)
+#   DREAM_NOTEBOOKS=a,b                 subset of notebooks
+#   DREAM_EXCLUDE=a,b                   skip notebooks
+#   DREAM_MODEL=<id>                    force a model (default: resident)
+#   DREAM_MIN_AGE_DAYS / DREAM_MAX_NOTES / DREAM_MAX_CALLS / DREAM_WAIT_SECONDS
+#   DREAM_FORCE=1                       skip the idle gate (testing only)
+dream:
+	@echo "========================================"; \
+	echo " Glasswing - Agent Dreaming"; \
+	echo "========================================"; \
+	echo ""; \
+	docker network inspect $(GLASSWING_NETWORK) >/dev/null 2>&1 || \
+	  docker network create --driver bridge --subnet $(GLASSWING_NETWORK_SUBNET) $(GLASSWING_NETWORK) >/dev/null 2>&1; \
+	docker image inspect glasswing/dreaming:latest >/dev/null 2>&1 || \
+	  docker build -q -t glasswing/dreaming:latest stacks/dreaming/; \
+	./scripts/with-infisical.sh /dreaming stacks/dreaming/secrets.list -- \
+	  sh -c 'docker run --rm \
+	    --network '$(GLASSWING_NETWORK)' \
+	    --memory 256m \
+	    --pids-limit 32 \
+	    -e OPEN_NOTEBOOK_PASSWORD \
+	    -e LITELLM_MASTER_KEY \
+	    -e NINFER_API_KEY \
+	    -e TZ="$$GLASSWING_TZ" \
+	    -e OPEN_NOTEBOOK_URL="http://open_notebook:5055" \
+	    -e LITELLM_URL="http://glasswing-litellm:4000" \
+	    -e DREAM_MODE="$$DREAM_MODE" \
+	    -e DREAM_NOTEBOOKS="$$DREAM_NOTEBOOKS" \
+	    -e DREAM_EXCLUDE="$$DREAM_EXCLUDE" \
+	    -e DREAM_MODEL="$$DREAM_MODEL" \
+	    -e DREAM_MIN_AGE_DAYS="$$DREAM_MIN_AGE_DAYS" \
+	    -e DREAM_MAX_NOTES="$$DREAM_MAX_NOTES" \
+	    -e DREAM_MAX_CALLS="$$DREAM_MAX_CALLS" \
+	    -e DREAM_WAIT_SECONDS="$$DREAM_WAIT_SECONDS" \
+	    -e DREAM_FORCE="$$DREAM_FORCE" \
+	    glasswing/dreaming:latest'; \
+	echo ""; \
+	echo "[PASS] Dream cycle finished"
 
 
 # --------------------------------------------------
