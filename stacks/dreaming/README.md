@@ -75,7 +75,7 @@ make dream DREAM_EXCLUDE=esp32_worldclock
 | `DREAM_MIN_AGE_DAYS` | 30 | consolidate notes at least this old |
 | `DREAM_MAX_NOTES` | 30 | per-notebook candidate cap |
 | `DREAM_MAX_CALLS` | 8 | LLM calls per cycle |
-| `DREAM_WAIT_SECONDS` | 1800 | idle wait before skipping |
+| `DREAM_WAIT_SECONDS` | 60 | idle wait before skipping |
 | `DREAM_TIMEOUT` | 3600 | wall-clock deadline |
 | `DREAM_CONTROL_NOTEBOOK` | `dreaming` | control-plane notebook name |
 

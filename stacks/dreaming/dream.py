@@ -731,7 +731,7 @@ def main():
     cfg.min_age_days = env_int("DREAM_MIN_AGE_DAYS", 30)
     cfg.max_notes = env_int("DREAM_MAX_NOTES", 30)
     cfg.max_calls = env_int("DREAM_MAX_CALLS", 8)
-    cfg.wait_seconds = env_int("DREAM_WAIT_SECONDS", 1800)
+    cfg.wait_seconds = env_int("DREAM_WAIT_SECONDS", 60)
     cfg.poll_seconds = env_int("DREAM_POLL_SECONDS", 30)
     cfg.timeout = env_int("DREAM_TIMEOUT", 3600)
     cfg.max_chars_per_note = env_int("DREAM_MAX_CHARS_PER_NOTE", 1200)
