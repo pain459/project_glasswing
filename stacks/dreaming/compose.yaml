@@ -38,14 +38,13 @@ services:
       # Dream cycle configuration (defaults live in dream.py / README.md)
       DREAM_MODE: ${DREAM_MODE:-full}
       DREAM_MODEL: ${DREAM_MODEL:-}
+      DREAM_LOAD_MODEL: ${DREAM_LOAD_MODEL:-qwen4-35b-a3b-gsq}
       DREAM_NOTEBOOKS: ${DREAM_NOTEBOOKS:-}
       DREAM_EXCLUDE: ${DREAM_EXCLUDE:-}
-      DREAM_MIN_AGE_DAYS: ${DREAM_MIN_AGE_DAYS:-30}
+      DREAM_MIN_AGE_DAYS: ${DREAM_MIN_AGE_DAYS:-0}
       DREAM_MAX_NOTES: ${DREAM_MAX_NOTES:-30}
       DREAM_MAX_CALLS: ${DREAM_MAX_CALLS:-8}
-      DREAM_WAIT_SECONDS: ${DREAM_WAIT_SECONDS:-60}
       DREAM_TIMEOUT: ${DREAM_TIMEOUT:-3600}
-      DREAM_FORCE: ${DREAM_FORCE:-0}
 
     # No published ports — this is a worker, not a service.
     # No Docker socket — the dreamer only needs HTTP.

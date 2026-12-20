@@ -2,19 +2,19 @@
 """
 Glasswing dreaming worker — nightly offline memory consolidation.
 
-Reads Open Notebook notes (the ledger), consolidates aged Session/Checkpoint
+Reads Open Notebook notes (the ledger), consolidates Session/Checkpoint
 notes into Digest notes with provenance, marks absorbed sources superseded
 (never deletes), refreshes notebook index notes, and records state in the
 dedicated `dreaming` control notebook.
 
-Runs only when the resident NInfer model is idle (auto-suspended by NInfer's
-sleep-idle-seconds), so it never contends with interactive inference
-(max-concurrency=1). It uses whichever model the user currently has selected,
-via LiteLLM (cost ledger), falling back to direct NInfer when the model has
-no LiteLLM route.
+Model selection: uses whichever model is actively loaded on the GPU. If
+nothing is loaded, it loads DREAM_LOAD_MODEL (default qwen4-35b-a3b-gsq)
+for the cycle. Inference goes through LiteLLM (cost ledger), falling back
+to direct NInfer. The dreamer never starts or stops containers — it only
+uses an already-running NInfer container.
 
 Modes (DREAM_MODE or --mode):
-  full      - idle gate, synthesize, write back (default)
+  full      - synthesize, write back (default)
   dry-run   - full pipeline including inference, zero writes
   plan-only - no inference, no writes; report what would happen
 
@@ -107,6 +107,32 @@ def note_status(content):
     return raw.split()[0].lower() if raw else "active"
 
 
+def note_content(nb_api, n):
+    """Full content for a note item from a list response.
+
+    GET /api/notes returns items with an EMPTY content field; only the
+    detail endpoint carries it. Fetch once and cache on the item so the
+    status filter, synthesis excerpts, supersede patches, and index
+    refresh all operate on real content instead of "".
+    """
+    if not isinstance(n, dict):
+        return ""
+    cached = n.get("content_full")
+    if cached is not None:
+        return cached
+    if n.get("content"):
+        n["content_full"] = n["content"]
+        return n["content"]
+    try:
+        detail = nb_api.note_detail(n.get("id") or "")
+    except RuntimeError:
+        n["content_full"] = ""
+        return ""
+    c = detail.get("content") or "" if isinstance(detail, dict) else ""
+    n["content_full"] = c
+    return c
+
+
 def parse_ts(value):
     if not value:
         return None
@@ -149,6 +175,15 @@ class NotebookAPI:
             raise RuntimeError(f"GET /api/notes -> HTTP {status} {err}")
         return unwrap(data, "notes")
 
+    def note_detail(self, note_id):
+        """Full note object including content (the list endpoint omits it)."""
+        q = urllib.parse.quote(note_id, safe="")
+        status, data, err = self.get(f"/api/notes/{q}")
+        if status != 200 or not isinstance(data, dict):
+            raise RuntimeError(f"GET /api/notes/{note_id} -> HTTP {status} {err}")
+        inner = data.get("note")
+        return inner if isinstance(inner, dict) else data
+
     def create_notebook(self, name, description):
         status, data, err = self.post("/api/notebooks",
                                       {"name": name, "description": description})
@@ -174,10 +209,10 @@ class NotebookAPI:
 
 
 class NInferProbe:
-    """Resident-container detection + idle gate over the NInfer control plane.
+    """Resident-container detection and model loading over the NInfer control plane.
 
-    Control-plane queries only (health/models/residency). Inference itself goes
-    through LiteLLM or, as fallback, direct /v1/chat/completions on this base.
+    Health/models/residency/load queries only for the control plane; inference
+    itself goes through LiteLLM or, as fallback, direct /v1/chat/completions.
     """
 
     def __init__(self, candidates, api_key, timeout=5):
@@ -189,32 +224,25 @@ class NInferProbe:
         return {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
 
     def find_resident(self):
-        """Return (base_url, model_id) of the running NInfer container, or (None, None)."""
+        """Return the base URL of the running NInfer container, or None."""
         for base in self.candidates:
-            status, data, _ = http_json("GET", base + "/health", timeout=self.timeout)
-            if status != 200:
-                continue
-            model_id = self._loaded_model(base)
-            log(f"resident container {base} (model: {model_id or 'none loaded'})")
-            return base, model_id
-        return None, None
-
-    def _loaded_model(self, base):
-        status, data, _ = http_json("GET", base + "/models",
-                                    headers=self._auth(), timeout=self.timeout)
-        models = unwrap(data, "data") if data else []
-        if not models:
-            return None
-        for m in models:  # prefer an actually-loaded model
-            st = (m.get("status") or {}).get("value", "")
-            if st in ("loaded", "active", "resident"):
-                return m.get("id")
-        return models[0].get("id")
+            status, _, _ = http_json("GET", base + "/health", timeout=self.timeout)
+            if status == 200:
+                return base
+        return None
 
     def all_models(self, base):
         status, data, _ = http_json("GET", base + "/models",
                                     headers=self._auth(), timeout=self.timeout)
         return unwrap(data, "data") if data else []
+
+    def loaded_model(self, base):
+        """The model actively loaded on the GPU, or None if nothing is loaded."""
+        for m in self.all_models(base):
+            st = (m.get("status") or {}).get("value", "")
+            if st in ("loaded", "active", "resident"):
+                return m.get("id")
+        return None
 
     def residency(self, base, model_id):
         """Return a state string like 'loaded'/'suspended'/'resident', or ''."""
@@ -228,6 +256,29 @@ class NInferProbe:
             if m.get("id") == model_id:
                 return str((m.get("status") or {}).get("value", ""))
         return ""
+
+    def ensure_loaded(self, base, model_id, wait_seconds=120, poll_seconds=5):
+        """Load (or resume) a model so the GPU holds it. Best effort.
+
+        Tries resume first (suspended -> resident), then the /models/load
+        endpoint, polling residency in between. Returns True when residency
+        confirms loaded. Even on False, inference may still auto-resume the
+        model (auto_resume=true) behind LiteLLM's retry window.
+        """
+        q = urllib.parse.quote(model_id, safe="")
+        for attempt in ("resume", "load"):
+            if attempt == "resume":
+                http_json("POST", f"{base}/v1/models/{q}/resume", {},
+                          self._auth(), timeout=30)
+            else:
+                http_json("POST", base + "/models/load", {"model": model_id},
+                          self._auth(), timeout=30)
+            deadline = time.time() + wait_seconds
+            while time.time() < deadline:
+                if self.residency(base, model_id).lower() in ("loaded", "resident", "active"):
+                    return True
+                time.sleep(poll_seconds)
+        return False
 
     def chat(self, base, model_id, messages, max_tokens=4096, timeout=360):
         """Direct NInfer inference (fallback path). Returns text or raises."""
@@ -288,16 +339,15 @@ Produce JSON with exactly these keys:
 """
 
 
-def select_candidates(notes, absorbed_ids, min_age_days, max_notes):
+def select_candidates(nb_api, notes, absorbed_ids, min_age_days, max_notes):
     """Session/Checkpoint notes, active, at least min_age_days old, not absorbed."""
     now = datetime.now(timezone.utc)
     out = []
     for n in notes:
         title = (n.get("title") or "").strip()
-        content = n.get("content") or ""
         if not CANDIDATE_TITLE_RE.match(title):
             continue
-        if note_status(content) != "active":
+        if note_status(note_content(nb_api, n)) != "active":
             continue
         if (n.get("id") or "") in absorbed_ids:
             continue
@@ -328,10 +378,10 @@ def absorbed_ids_from_state(state_content):
     return ids
 
 
-def build_notes_block(candidates, max_chars_per_note, total_char_budget=60000):
+def build_notes_block(nb_api, candidates, max_chars_per_note, total_char_budget=60000):
     lines, used = [], 0
     for n, age_days in candidates:
-        excerpt = (n.get("content") or "")[:max_chars_per_note]
+        excerpt = note_content(nb_api, n)[:max_chars_per_note]
         excerpt = redact(excerpt)
         age = f"{age_days:.0f}d old" if age_days is not None else "age unknown"
         lines.append(f"- {n.get('id')} | {n.get('title')} | {age}\n  {excerpt}")
@@ -393,11 +443,19 @@ def synthesize(litellm, ninfer, base_url, model_id, messages):
     raise RuntimeError("; ".join(errors) or "no inference path available")
 
 
-def digest_title_for(candidates, notebook_name, when):
-    repos = [header_field(n.get("content") or "", "Repo") for n, _ in candidates]
+def digest_title_for(nb_api, candidates, notebook_name, when):
+    repos = [first_token(header_field(note_content(nb_api, n), "Repo"))
+             for n, _ in candidates]
     repos = [r for r in repos if r]
     repo = max(set(repos), key=repos.count) if repos else notebook_name
     return f"Digest - {when.strftime('%Y-%m')} - {repo}"
+
+
+def first_token(s):
+    """First whitespace-delimited token — header lines pack several fields
+    onto one line (Repo: x     Branch: y     Commit: z)."""
+    parts = (s or "").split()
+    return parts[0] if parts else ""
 
 
 def build_digest_note(digest_title, notebook_name, repo, when, model_id,
@@ -439,7 +497,7 @@ def upsert_note(nb_api, notebook_id, title, build_content, existing_content=None
     existing = next((n for n in notes
                      if (n.get("title") or "").strip() == title), None)
     if existing:
-        new_content = build_content(existing.get("content") or "")
+        new_content = build_content(note_content(nb_api, existing))
         nb_api.update_note(existing["id"], title, new_content,
                            existing.get("note_type") or "ai")
         return existing["id"], "updated"
@@ -451,40 +509,7 @@ def upsert_note(nb_api, notebook_id, title, build_content, existing_content=None
 # ------------------------------------------------------------------- cycle
 
 
-def idle_gate(ninfer, model_id, base_url, cfg):
-    """Wait until NInfer reports the model idle (suspended/unloaded).
 
-    NInfer auto-suspends after sleep-idle-seconds (300 by default), so a
-    suspended model proves >=5 minutes without traffic. Returns True when
-    allowed to proceed, False when the wait expired.
-    """
-    if cfg.force:
-        log("DREAM_FORCE=1 — idle gate bypassed (interactive requests may queue)")
-        return True
-    if not base_url or not model_id:
-        log("no resident model to gate on — nothing to contend with")
-        return True
-    deadline = time.time() + cfg.wait_seconds
-    while True:
-        state = ninfer.residency(base_url, model_id).lower()
-        if state in ("", "suspended", "sleeping", "unloaded", "idle", "cold"):
-            log(f"idle gate: model '{model_id}' state={state or 'unknown'} — proceeding")
-            return True
-        if state in ("loaded", "active", "resident"):
-            if time.time() >= deadline:
-                log(f"idle gate: model still '{state}' after {cfg.wait_seconds}s — "
-                    f"skipping cycle (interactive use detected)")
-                return False
-            log(f"idle gate: model '{model_id}' is '{state}' — waiting for idle "
-                f"({int(deadline - time.time())}s left)")
-            time.sleep(cfg.poll_seconds)
-        else:
-            log(f"idle gate: unrecognized state '{state}' — treating as busy "
-                f"(conservative)")
-            if time.time() >= deadline:
-                log("idle gate: deadline reached with unrecognized state — skipping")
-                return False
-            time.sleep(cfg.poll_seconds)
 
 
 def process_notebook(nb_api, nb, cfg, ninfer, litellm, base_url, model_id,
@@ -509,11 +534,12 @@ def process_notebook(nb_api, nb, cfg, ninfer, litellm, base_url, model_id,
                       if (n.get("title") or "").strip() == state_title), None)
         if state:
             state_id = state["id"]
-            absorbed = absorbed_ids_from_state(state.get("content"))
+            absorbed = absorbed_ids_from_state(note_content(nb_api, state))
     except RuntimeError as e:
         result["errors"].append(f"state read: {e}")
 
-    candidates = select_candidates(notes, absorbed, cfg.min_age_days, cfg.max_notes)
+    candidates = select_candidates(nb_api, notes, absorbed, cfg.min_age_days,
+                                   cfg.max_notes)
     result["candidates"] = len(candidates)
     if not candidates:
         result["skipped"] = "nothing to consolidate"
@@ -529,8 +555,9 @@ def process_notebook(nb_api, nb, cfg, ninfer, litellm, base_url, model_id,
         log(f"[{nb.get('name')}] {result['skipped']}")
         return result
 
-    digest_title = digest_title_for(candidates, nb.get("name"), when)
-    repo = header_field(candidates[0][0].get("content") or "", "Repo") or nb.get("name")
+    digest_title = digest_title_for(nb_api, candidates, nb.get("name"), when)
+    repo = first_token(header_field(note_content(nb_api, candidates[0][0]),
+                                    "Repo")) or nb.get("name")
     log(f"[{nb.get('name')}] {len(candidates)} candidates -> '{digest_title}'")
 
     if cfg.plan_only:
@@ -544,7 +571,8 @@ def process_notebook(nb_api, nb, cfg, ninfer, litellm, base_url, model_id,
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": USER_PROMPT_TEMPLATE.format(
             notebook=nb.get("name"),
-            notes_block=build_notes_block(candidates, cfg.max_chars_per_note))},
+            notes_block=build_notes_block(nb_api, candidates,
+                                          cfg.max_chars_per_note))},
     ]
     try:
         text, path_used, path_errors = synthesize(
@@ -579,7 +607,8 @@ def process_notebook(nb_api, nb, cfg, ninfer, litellm, base_url, model_id,
             for n, _ in candidates:
                 try:
                     nb_api.update_note(n["id"], n.get("title"),
-                                       supersede_content(n.get("content"), digest_title),
+                                       supersede_content(note_content(nb_api, n),
+                                                         digest_title),
                                        n.get("note_type") or "ai")
                     result["superseded"] += 1
                 except RuntimeError as e:
@@ -621,7 +650,7 @@ def refresh_index(nb_api, nb, digest_title, digest_id, when):
                 if (n.get("title") or "").startswith("Index -")), None)
     if not idx:
         return  # no index note to refresh
-    content = idx.get("content") or ""
+    content = note_content(nb_api, idx)
     if digest_title in content:
         return
     entry = (f"\n- **{digest_title}**\n"
@@ -684,7 +713,7 @@ def record_state(nb_api, cfg, nb, state_id, result, candidates,
                      if (n.get("title") or "").strip() == log_title), None)
     if existing:
         nb_api.update_note(existing["id"], log_title,
-                           (existing.get("content") or "") + section, "ai")
+                           note_content(nb_api, existing) + section, "ai")
     else:
         header = (f"Date: {when.strftime('%Y-%m-%d')}\n"
                   f"Repo: dreaming     Components: dreaming\n"
@@ -697,8 +726,6 @@ def parse_args():
     p = argparse.ArgumentParser(description="Glasswing dreaming worker")
     p.add_argument("--mode", choices=("full", "dry-run", "plan-only"),
                    default=env("DREAM_MODE", "full"))
-    p.add_argument("--force", action="store_true",
-                   default=env("DREAM_FORCE") in ("1", "true", "yes"))
     return p.parse_args()
 
 
@@ -712,7 +739,6 @@ def main():
     cfg.mode = args.mode
     cfg.plan_only = cfg.mode == "plan-only"
     cfg.writes = cfg.mode == "full"
-    cfg.force = args.force
 
     cfg.nb_url = env("OPEN_NOTEBOOK_URL", "http://open_notebook:5055")
     cfg.nb_password = env("OPEN_NOTEBOOK_PASSWORD")
@@ -726,13 +752,12 @@ def main():
         "http://glasswing-ninfer-qwen4gsq:8080,http://glasswing-ninfer-qwen38uncensored:8080"
     ).split(",") if u.strip()]
     cfg.dream_model = env("DREAM_MODEL")
+    cfg.dream_load_model = env("DREAM_LOAD_MODEL", "qwen4-35b-a3b-gsq")
     cfg.notebooks_filter = [s.strip() for s in env("DREAM_NOTEBOOKS").split(",") if s.strip()]
     cfg.exclude = [s.strip() for s in env("DREAM_EXCLUDE").split(",") if s.strip()]
-    cfg.min_age_days = env_int("DREAM_MIN_AGE_DAYS", 30)
+    cfg.min_age_days = env_int("DREAM_MIN_AGE_DAYS", 0)
     cfg.max_notes = env_int("DREAM_MAX_NOTES", 30)
     cfg.max_calls = env_int("DREAM_MAX_CALLS", 8)
-    cfg.wait_seconds = env_int("DREAM_WAIT_SECONDS", 60)
-    cfg.poll_seconds = env_int("DREAM_POLL_SECONDS", 30)
     cfg.timeout = env_int("DREAM_TIMEOUT", 3600)
     cfg.max_chars_per_note = env_int("DREAM_MAX_CHARS_PER_NOTE", 1200)
     cfg.control_notebook_name = env("DREAM_CONTROL_NOTEBOOK", "dreaming")
@@ -777,35 +802,39 @@ def main():
                     or n.get("id") in cfg.notebooks_filter)]
     log(f"target notebooks: {[n.get('name') for n in targets]}")
 
-    # 2. Resident model detection (the model the user selected).
+    # 2. Resident container + model selection: use whatever is actively loaded
+    #    on the GPU; if nothing is loaded, load the configured dream model.
     ninfer = NInferProbe(cfg.ninfer_candidates, cfg.ninfer_key)
-    base_url, model_id = ninfer.find_resident()
+    base_url = ninfer.find_resident()
     if not base_url:
-        log("no resident NInfer container — skipping dream cycle "
-            "(the dreamer never starts containers)")
+        log("no NInfer container running — skipping dream cycle. Start one "
+            "first, e.g.: make ninfer-model MODEL=qwen4-35b-a3b-gsq")
         return 0
+    log(f"resident container: {base_url}")
+
     if cfg.dream_model:
+        model_id = cfg.dream_model
         known = [m.get("id") for m in ninfer.all_models(base_url)]
-        if cfg.dream_model in known:
-            model_id = cfg.dream_model
+        if known and model_id not in known:
+            log(f"WARNING: DREAM_MODEL '{model_id}' not listed by the router "
+                f"(router knows: {known}) — attempting anyway")
+        log(f"dream model: {model_id} (DREAM_MODEL override)")
+    else:
+        model_id = ninfer.loaded_model(base_url)
+        if model_id:
+            log(f"dream model: {model_id} (actively loaded on the GPU)")
         else:
-            log(f"DREAM_MODEL '{cfg.dream_model}' not on resident container "
-                f"(known: {known}) — keeping detected '{model_id}'")
-    if not model_id:
-        log("resident container reports no models — skipping")
-        return 0
-    log(f"dream model: {model_id} (auto-detected resident)")
+            model_id = cfg.dream_load_model
+            log(f"nothing loaded on the GPU — loading '{model_id}' for this cycle")
+            if cfg.plan_only:
+                log(f"plan-only: would load '{model_id}'")
+            elif ninfer.ensure_loaded(base_url, model_id):
+                log(f"model '{model_id}' loaded")
+            else:
+                log(f"WARNING: load of '{model_id}' not confirmed — the first "
+                    f"inference may cold-start (auto_resume)")
 
-    litellm = (LiteLLMClient(cfg.litellm_url, cfg.litellm_key)
-               if not cfg.plan_only else None)
-
-    # 3. Idle gate (plan-only reports the state without waiting).
-    if cfg.plan_only:
-        state = ninfer.residency(base_url, model_id)
-        log(f"plan-only: idle gate would see state '{state or 'unknown'}' "
-            f"(not enforced in plan-only mode)")
-    elif not idle_gate(ninfer, model_id, base_url, cfg):
-        return 0
+    litellm = LiteLLMClient(cfg.litellm_url, cfg.litellm_key)
 
     # 4. Per-notebook consolidation.
     calls_left = [cfg.max_calls]

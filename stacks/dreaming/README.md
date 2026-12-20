@@ -7,7 +7,7 @@ The dreaming cycle is the third leg of the Glasswing memory trifecta:
 3. **Dreaming** — this stack: nightly offline consolidation that keeps the
    ledger worth reading
 
-Each cycle reads the ledger, consolidates aged `Session`/`Checkpoint` notes
+Each cycle reads the ledger, consolidates `Session`/`Checkpoint` notes
 into `Digest` notes with provenance (every claim cites source note IDs), marks
 the absorbed sources `Status: superseded` (**never deletes**), refreshes the
 notebook's `Index` note, and records state in the dedicated `dreaming`
@@ -21,20 +21,19 @@ Design references: `Ref - project_glasswing - Agent Dreaming Research` and
 - **Schedule:** `stacks/dagu/dags/dreaming.yaml` — nightly `30 3 * * *`.
 - **Manual:** `make dream` (see below). The same DAG is also runnable on
   demand from the Dagu UI at `:3014`.
-- **Model:** whichever NInfer model the user currently has selected. The
-  dreamer auto-detects the resident container (probes
-  `glasswing-ninfer{,-qwen4,-qwen4ud,-inkling2,-qwen4gsq,-qwen38uncensored}`
-  on `:8080`), then infers via **LiteLLM** (cost ledger) under that model
-  name, falling back to direct NInfer when no LiteLLM route exists.
-- **Idle gate:** NInfer runs `max-concurrency = 1`, so the dreamer refuses to
-  infer until the resident model reports idle (NInfer auto-suspends after
-  `sleep-idle-seconds = 300`, so "suspended" proves ≥5 minutes without
-  traffic). Manual runs wait up to `DREAM_WAIT_SECONDS` then skip.
-  `DREAM_FORCE=1` bypasses the gate — testing only; interactive requests
-  would queue behind the dream.
-- **Boot path untouched:** the dreamer never starts/stops containers, never
-  touches `reconcile-model.sh`, `models.lock.json`, or the autoswitch plugin.
-  If no model container is resident, the cycle skips with a log line.
+- **Model:** uses whichever model is **actively loaded on the GPU**. The
+  dreamer probes running NInfer containers
+  (`glasswing-ninfer{,-qwen4,-qwen4ud,-inkling2,-qwen4gsq,-qwen38uncensored}`
+  on `:8080`); if one has a loaded model, that model is used. If nothing is
+  loaded, it loads `DREAM_LOAD_MODEL` (default `qwen4-35b-a3b-gsq` —
+  Qwen4 35B MoE GSQ-RCO IQ3_S) via NInfer's resume/load endpoint and waits
+  for residency to confirm. `DREAM_MODEL=<id>` always forces a model.
+- **Inference path:** LiteLLM (cost ledger) under the model name, falling
+  back to direct NInfer when no LiteLLM route exists.
+- **Container discipline:** the dreamer never starts/stops containers — it
+  only uses an already-running NInfer container. If none is running, the
+  cycle skips with a log line. If a model load cannot be confirmed, the
+  first inference may cold-start via NInfer's `auto_resume`.
 
 ## Modes
 
@@ -44,18 +43,15 @@ Design references: `Ref - project_glasswing - Agent Dreaming Research` and
 | `dry-run` | yes | no | preview a cycle end-to-end |
 | `plan-only` | no | no | check detection/enumeration safely |
 
-Notes must be **at least `DREAM_MIN_AGE_DAYS` (30) old** to be consolidated —
-matching the AGENTS.md monthly-digest hygiene rule. Fresh notebooks therefore
-yield "nothing to consolidate" until their notes mature. To exercise the full
-pipeline against recent notes, use `DREAM_MIN_AGE_DAYS=0` with `dry-run`.
+Notes must be **at least `DREAM_MIN_AGE_DAYS` old** to be consolidated (default **0** — user-set 2026-12-20, so every active Session/Checkpoint note is a candidate). Canonical notes (Decision/Ref/Code Map/Gotcha/Runbook/Index) are never absorbed — only episodic Session/Checkpoint memory. Caveat: a note absorbed while still in flight won't have later updates re-digested; the 03:30 schedule and the AGENTS.md §14 "update digests in place" rule cover this.
 
 ## Manual triggers
 
 ```bash
-make dream                          # full cycle (idle gate enforced)
-make dream DREAM_MODE=plan-only     # safest first run
+make dream                          # full cycle (uses loaded GPU model, or loads DREAM_LOAD_MODEL)
+make dream DREAM_MODE=plan-only     # safest first run (no inference, no writes)
 make dream DREAM_MODE=dry-run       # full pipeline, zero writes
-make dream DREAM_FORCE=1            # skip idle gate (testing only)
+make dream DREAM_MODEL=qwen3.8-27b  # force a specific model
 make dream DREAM_NOTEBOOKS=langserv # ad-hoc subset
 make dream DREAM_EXCLUDE=esp32_worldclock
 ```
@@ -70,20 +66,21 @@ make dream DREAM_EXCLUDE=esp32_worldclock
 | `LITELLM_MASTER_KEY` | — | LiteLLM auth |
 | `NINFER_API_KEY` | — | residency probe + direct fallback |
 | `NINFER_CANDIDATES` | six container URLs | resident-container probe list |
-| `DREAM_MODEL` | auto | force a model id |
+| `DREAM_MODEL` | auto | force a model id (overrides loaded-model detection) |
+| `DREAM_LOAD_MODEL` | `qwen4-35b-a3b-gsq` | model to load when nothing is on the GPU |
 | `DREAM_NOTEBOOKS` / `DREAM_EXCLUDE` | all / none | notebook selection |
-| `DREAM_MIN_AGE_DAYS` | 30 | consolidate notes at least this old |
+| `DREAM_MIN_AGE_DAYS` | 0 | consolidate Session/Checkpoint notes at least this old (0 = all active ones) |
 | `DREAM_MAX_NOTES` | 30 | per-notebook candidate cap |
 | `DREAM_MAX_CALLS` | 8 | LLM calls per cycle |
-| `DREAM_WAIT_SECONDS` | 60 | idle wait before skipping |
 | `DREAM_TIMEOUT` | 3600 | wall-clock deadline |
 | `DREAM_CONTROL_NOTEBOOK` | `dreaming` | control-plane notebook name |
 
 ## Guarantees
 
 - Never deletes notes — only supersedes (marks + `Superseded-By` link).
-- Never starts/stops containers; never contends with interactive inference
-  (idle-gated by default).
+- Never starts/stops containers. Uses the GPU model that is already loaded;
+  otherwise loads `DREAM_LOAD_MODEL` and infers. Interactive requests may
+  queue behind the dream on NInfer's single-concurrency slot.
 - Idempotent: absorbed note IDs are tracked in `Dream State`, so re-runs do
   not re-digest.
 - Defensive secret redaction before any note content reaches the model.

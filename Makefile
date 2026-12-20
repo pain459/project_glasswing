@@ -442,9 +442,9 @@ situation:
 #   DREAM_MODE=plan-only|dry-run|full   (default: full)
 #   DREAM_NOTEBOOKS=a,b                 subset of notebooks
 #   DREAM_EXCLUDE=a,b                   skip notebooks
-#   DREAM_MODEL=<id>                    force a model (default: resident)
-#   DREAM_MIN_AGE_DAYS / DREAM_MAX_NOTES / DREAM_MAX_CALLS / DREAM_WAIT_SECONDS
-#   DREAM_FORCE=1                       skip the idle gate (testing only)
+#   DREAM_MODEL=<id>                    force a model (default: loaded on GPU)
+#   DREAM_LOAD_MODEL=<id>               model to load when GPU holds none
+#   DREAM_MIN_AGE_DAYS / DREAM_MAX_NOTES / DREAM_MAX_CALLS
 dream:
 	@echo "========================================"; \
 	echo " Glasswing - Agent Dreaming"; \
@@ -469,11 +469,10 @@ dream:
 	    -e DREAM_NOTEBOOKS="$$DREAM_NOTEBOOKS" \
 	    -e DREAM_EXCLUDE="$$DREAM_EXCLUDE" \
 	    -e DREAM_MODEL="$$DREAM_MODEL" \
+	    -e DREAM_LOAD_MODEL="$$DREAM_LOAD_MODEL" \
 	    -e DREAM_MIN_AGE_DAYS="$$DREAM_MIN_AGE_DAYS" \
 	    -e DREAM_MAX_NOTES="$$DREAM_MAX_NOTES" \
 	    -e DREAM_MAX_CALLS="$$DREAM_MAX_CALLS" \
-	    -e DREAM_WAIT_SECONDS="$$DREAM_WAIT_SECONDS" \
-	    -e DREAM_FORCE="$$DREAM_FORCE" \
 	    glasswing/dreaming:latest'; \
 	echo ""; \
 	echo "[PASS] Dream cycle finished"

@@ -9,10 +9,11 @@
 # How it works:
 #   1. Builds the dreaming image (if not already built).
 #   2. Runs the worker with secrets injected from Infisical (/dreaming).
-#   3. The worker waits for the resident NInfer model to go idle (NInfer
-#      auto-suspends after 300s), consolidates using that model via
-#      LiteLLM (fallback: direct NInfer), and writes digests. If no model
-#      container is resident, it skips — it never starts containers.
+#   3. The worker uses whichever model is actively loaded on the GPU; if
+#      nothing is loaded it loads DREAM_LOAD_MODEL (default
+#      qwen4-35b-a3b-gsq). It consolidates via LiteLLM (fallback: direct
+#      NInfer) and writes digests. If no NInfer container is running, it
+#      skips — it never starts containers.
 #
 # On-demand: `make dream` (see Makefile), or run this DAG from the Dagu UI.
 
@@ -49,4 +50,4 @@ steps:
           -e OPEN_NOTEBOOK_URL="http://open_notebook:5055" \
           -e LITELLM_URL="http://glasswing-litellm:4000" \
           glasswing/dreaming:latest'
-    timeout_sec: 5400   # 90 min max: idle wait + synthesis + writeback
+    timeout_sec: 5400   # 90 min max: model load + synthesis + writeback
