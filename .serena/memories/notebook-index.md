@@ -88,3 +88,7 @@
 # - Code Map - project_glasswing - NInfer Profile-Gated Model Switching (note:rrapbnm8o1a0472wt15b)
 # - Ref - project_glasswing - Active NInfer Model Inventory (note:be34lr40z5r9ye4thukp)
 # - Session - 2026-12-24 - WaveCut Model Onboarding and Old Model Cleanup (note:747do1xkmscfw3ldgbdb)
+#
+# LOCAL IMAGE GENERATION (2026-12-24, uncensored_art c1b13e5):
+# - Ref - project_glasswing - Local Image Generation (uncensored-art stack) (note:hie7z4cn6uhlxzbyjzta) <- Qwen-Image-2.1-Turbo on stable-diffusion.cpp, natively uncensored; Inkling 2 Mini orchestrator; CLI uncensored-art-image.sh generate/edit; provider NOT in opencode.json
+# - Session - 2026-12-24 - Local image creation models research (note:6mv6als6d0q41h9vcncm)

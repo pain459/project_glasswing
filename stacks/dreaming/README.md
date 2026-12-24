@@ -65,7 +65,7 @@ make dream DREAM_EXCLUDE=esp32_worldclock
 | `LITELLM_URL` | `http://glasswing-litellm:4000` | preferred inference path |
 | `LITELLM_MASTER_KEY` | — | LiteLLM auth |
 | `NINFER_API_KEY` | — | residency probe + direct fallback |
-| `NINFER_CANDIDATES` | six container URLs | resident-container probe list |
+| `NINFER_CANDIDATES` | four container URLs (the 4 surviving NInfer profiles) | resident-container probe list |
 | `DREAM_MODEL` | auto | force a model id (overrides loaded-model detection) |
 | `DREAM_LOAD_MODEL` | `qwen4-35b-a3b-gsq` | model to load when nothing is on the GPU |
 | `DREAM_NOTEBOOKS` / `DREAM_EXCLUDE` | all / none | notebook selection |
