@@ -41,6 +41,8 @@ model_list:
       input_cost_per_token: 0.0000000459
       output_cost_per_token: 0.0000013925
       cache_read_input_token_cost: 0.0000000062
+    model_info:
+      supports_vision: true
 
   - model_name: qwen4-35b-a3b-gsq
     litellm_params:
@@ -50,6 +52,8 @@ model_list:
       input_cost_per_token: 0.0000000459
       output_cost_per_token: 0.0000013925
       cache_read_input_token_cost: 0.0000000062
+    model_info:
+      supports_vision: true
 
   - model_name: qwen4-35b-a3b-gsq-iq3xxs-uncensored
     litellm_params:
@@ -59,6 +63,8 @@ model_list:
       input_cost_per_token: 0.0000000459
       output_cost_per_token: 0.0000013925
       cache_read_input_token_cost: 0.0000000062
+    model_info:
+      supports_vision: true
 
   - model_name: muse-glimmer-1.5-30b-iq3xxs
     litellm_params:
@@ -68,6 +74,8 @@ model_list:
       input_cost_per_token: 0.0000000459
       output_cost_per_token: 0.0000013925
       cache_read_input_token_cost: 0.0000000062
+    model_info:
+      supports_vision: true
 
 litellm_settings:
   # Drop unsupported params instead of failing
