@@ -13,8 +13,8 @@ Design goals:
 Environment (injected by Infisical via with-infisical.sh):
   TELEGRAM_BOT_TOKEN   Bot API token (required)
   TELEGRAM_CHAT_ID     Destination chat (required)
-  NINFER_URL           e.g. http://glasswing-ninfer:8080 (required)
-  NINFER_MODEL         e.g. qwen3.8-27b (default)
+  NINFER_URL           e.g. http://glasswing-ninfer-qwen4gsq3xxsunc:8080 (required)
+  NINFER_MODEL         e.g. qwen4-35b-a3b-gsq-iq3xxs-uncensored (default)
   NINFER_API_KEY       NInfer API key (required)
   KUMA_URL             e.g. http://glasswing-uptime-kuma:3001 (optional)
   KUMA_API_TOKEN       Uptime Kuma API token (optional, for /api/status)
@@ -44,8 +44,8 @@ from datetime import datetime, timezone
 
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
-NINFER_URL = os.environ.get("NINFER_URL", "http://glasswing-ninfer:8080").rstrip("/")
-NINFER_MODEL = os.environ.get("NINFER_MODEL", "qwen3.8-27b")
+NINFER_URL = os.environ.get("NINFER_URL", "http://glasswing-ninfer-qwen4gsq3xxsunc:8080").rstrip("/")
+NINFER_MODEL = os.environ.get("NINFER_MODEL", "qwen4-35b-a3b-gsq-iq3xxs-uncensored")
 NINFER_API_KEY = os.environ.get("NINFER_API_KEY", "")
 KUMA_URL = os.environ.get("KUMA_URL", "http://glasswing-uptime-kuma:3001").rstrip("/")
 KUMA_API_TOKEN = os.environ.get("KUMA_API_TOKEN", "")

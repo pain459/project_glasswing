@@ -19,7 +19,7 @@ services:
       LLM_PROVIDER: ${LLM_PROVIDER:?Required from Infisical}
       GENERIC_OPEN_AI_BASE_PATH: ${GENERIC_OPEN_AI_BASE_PATH:?Required from Infisical}
       GENERIC_OPEN_AI_API_KEY: ${GENERIC_OPEN_AI_API_KEY:?Required from Infisical}
-      GENERIC_OPEN_AI_MODEL_PREF: ${GENERIC_OPEN_AI_MODEL_PREF:-qwen3.8-27b}
+      GENERIC_OPEN_AI_MODEL_PREF: ${GENERIC_OPEN_AI_MODEL_PREF:-qwen4-35b-a3b-gsq-iq3xxs-uncensored}
 
       EMBEDDING_ENGINE: ${EMBEDDING_ENGINE:?Required from Infisical}
       EMBEDDING_BASE_PATH: ${EMBEDDING_BASE_PATH:?Required from Infisical}

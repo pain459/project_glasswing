@@ -368,7 +368,7 @@ gpu-status:
 # container is running. Idempotent: no-op if the target is already healthy.
 # Invoked by the global OpenCode plugin (ninfer-autoswitch) on model select.
 ninfer-model:
-	@test -n "$(MODEL)" || { echo "[FAIL] Usage: make ninfer-model MODEL=<qwen3.8-27b|qwen3.6-27b|qwen4-35b-a3b>"; exit 2; }
+	@test -n "$(MODEL)" || { echo "[FAIL] Usage: make ninfer-model MODEL=<qwen4-35b-a3b-gsq-iq3xxs-uncensored|qwen4-35b-a3b-ud|qwen4-35b-a3b-gsq|muse-glimmer-1.5-30b-iq3xxs>"; exit 2; }
 	@./stacks/ninfer/reconcile-model.sh $(MODEL)
 
 # Show which NInfer container is running and its health.
@@ -417,8 +417,8 @@ situation:
 	    -e OPENOBSERVE_EMAIL="$$ZO_ROOT_USER_EMAIL" \
 	    -e OPENOBSERVE_PASSWORD="$$ZO_ROOT_USER_PASSWORD" \
 	    -e TZ="$$GLASSWING_TZ" \
-	    -e NINFER_URL="http://glasswing-ninfer:8080" \
-	    -e NINFER_MODEL="qwen3.8-27b" \
+	    -e NINFER_URL="http://glasswing-ninfer-qwen4gsq3xxsunc:8080" \
+	    -e NINFER_MODEL="qwen4-35b-a3b-gsq-iq3xxs-uncensored" \
 	    -e NINFER_API_KEY \
 	    -e KUMA_URL="http://glasswing-uptime-kuma:3001" \
 	    -e BESZEL_URL="http://glasswing-beszel:8090" \

@@ -14,7 +14,7 @@
 
 set -euo pipefail
 
-NINFER_CONTAINER="glasswing-ninfer"
+NINFER_CONTAINER="glasswing-ninfer-qwen4gsq3xxsunc"
 
 log()  { echo "[gpu-mode] $*"; }
 err()  { echo "[gpu-mode] ERROR: $*" >&2; }

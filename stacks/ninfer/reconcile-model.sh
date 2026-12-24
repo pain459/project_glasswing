@@ -6,10 +6,10 @@
 #   reconcile-model.sh --status       Show which NInfer container is up + health.
 #
 # Model IDs:
-#   qwen3.8-27b        -> glasswing-ninfer         (27B service,     port 18080)
-#   qwen3.6-27b        -> glasswing-ninfer         (27B service,     port 18080)
-#   qwen4-35b-a3b      -> glasswing-ninfer-qwen4   (qwen4 service,   port 18081)
-#   qwen4-35b-a3b-ud   -> glasswing-ninfer-qwen4ud (qwen4ud service, port 18082)
+#   qwen4-35b-a3b-ud                    -> glasswing-ninfer-qwen4ud       (:18082)
+#   qwen4-35b-a3b-gsq                   -> glasswing-ninfer-qwen4gsq      (:18084)
+#   qwen4-35b-a3b-gsq-iq3xxs-uncensored -> glasswing-ninfer-qwen4gsq3xxsunc (:18086)
+#   muse-glimmer-1.5-30b-iq3xxs         -> glasswing-ninfer-museglimmer   (:18087)
 #
 # Behavior (switch):
 #   1. Resolve the NInfer API key (Infisical /ninfer, or the LiteLLM container
@@ -17,8 +17,8 @@
 #   2. If the target is healthy, the requested model is listed by /v1/models,
 #      AND no other NInfer container is running -> no-op (already in desired
 #      state). This is the critical guard: /health reports router health, not
-#      model load state, so a cross-service switch (qwen4 up, request 27B)
-#      must NOT no-op just because the 27B router answers /health.
+#      model load state, so a cross-service switch must NOT no-op just because
+#      the target router answers /health.
 #   3. Otherwise: stop every other NInfer container (exclusivity), (re)start
 #      the target (profile-gated services need --profile), wait for /health,
 #      then verify the requested model is actually served (poll /v1/models).
@@ -47,21 +47,19 @@ fi
 [[ -n "$HOST_IP" ]] || { echo "[FAIL] GLASSWING_HOST_IP not resolvable" >&2; exit 1; }
 
 # Ports (match .env.example defaults).
-PORT_27B="${NINFER_PORT:-18080}"
-PORT_QWEN4="${NINFER_QWEN4_PORT:-18081}"
 PORT_QWEN4UD="${NINFER_QWEN4UD_PORT:-18082}"
-PORT_INKLING2="${NINFER_INKLING2_PORT:-18083}"
 PORT_QWEN4GSQ="${NINFER_QWEN4GSQ_PORT:-18084}"
-PORT_QWEN38UNCENSORED="${NINFER_QWEN38UNCENSORED_PORT:-18085}"
+PORT_QWEN4GSQ3XXSUNC="${NINFER_QWEN4GSQ3XXSUNC_PORT:-18086}"
+PORT_MUSEGLIMMER="${NINFER_MUSEGLIMMER_PORT:-18087}"
 
 # Every NInfer container, in a fixed order. Exclusivity means exactly one of
 # these is running at any time.
-ALL_CONTAINERS=(glasswing-ninfer glasswing-ninfer-qwen4 glasswing-ninfer-qwen4ud glasswing-ninfer-inkling2 glasswing-ninfer-qwen4gsq glasswing-ninfer-qwen38uncensored)
+ALL_CONTAINERS=(glasswing-ninfer-qwen4ud glasswing-ninfer-qwen4gsq glasswing-ninfer-qwen4gsq3xxsunc glasswing-ninfer-museglimmer)
 
 # Probe timeouts (seconds). Unreachable = treat as down.
 PROBE_TIMEOUT=3
 # Max seconds to wait for the target to become healthy after start.
-# qwen4 cold start is ~100s; 27B is faster. 180s covers both with headroom.
+# Qwen4 cold start is ~100s; 180s gives headroom.
 HEALTH_WAIT=180
 # Max seconds to wait for the requested model to appear in /v1/models after
 # the router is healthy (model load / resume from suspend).
@@ -171,7 +169,7 @@ if [[ "$MODEL_ID" == "--status" ]]; then
   for c in "${ALL_CONTAINERS[@]}"; do
     printf "%-28s %s\n" "$c" "$(container_state "$c")"
   done
-  for pair in "glasswing-ninfer:$PORT_27B" "glasswing-ninfer-qwen4:$PORT_QWEN4" "glasswing-ninfer-qwen4ud:$PORT_QWEN4UD" "glasswing-ninfer-inkling2:$PORT_INKLING2" "glasswing-ninfer-qwen4gsq:$PORT_QWEN4GSQ" "glasswing-ninfer-qwen38uncensored:$PORT_QWEN38UNCENSORED"; do
+  for pair in "glasswing-ninfer-qwen4ud:$PORT_QWEN4UD" "glasswing-ninfer-qwen4gsq:$PORT_QWEN4GSQ" "glasswing-ninfer-qwen4gsq3xxsunc:$PORT_QWEN4GSQ3XXSUNC" "glasswing-ninfer-museglimmer:$PORT_MUSEGLIMMER"; do
     c="${pair%%:*}"; p="${pair##*:}"
     if probe_health "http://${HOST_IP}:${p}/health"; then
       printf "  health :%s  UP\n" "$p"
@@ -186,29 +184,11 @@ fi
 
 # Map model ID -> target container, service, port, profile.
 case "$MODEL_ID" in
-  qwen3.8-27b|qwen3.6-27b)
-    TARGET_CONTAINER="glasswing-ninfer"
-    TARGET_PORT="$PORT_27B"
-    TARGET_SERVICE="ninfer"
-    PROFILE=""
-    ;;
-  qwen4-35b-a3b)
-    TARGET_CONTAINER="glasswing-ninfer-qwen4"
-    TARGET_PORT="$PORT_QWEN4"
-    TARGET_SERVICE="ninfer-qwen4"
-    PROFILE="qwen4"
-    ;;
   qwen4-35b-a3b-ud)
     TARGET_CONTAINER="glasswing-ninfer-qwen4ud"
     TARGET_PORT="$PORT_QWEN4UD"
     TARGET_SERVICE="ninfer-qwen4ud"
     PROFILE="qwen4ud"
-    ;;
-  inkling-2-mini)
-    TARGET_CONTAINER="glasswing-ninfer-inkling2"
-    TARGET_PORT="$PORT_INKLING2"
-    TARGET_SERVICE="ninfer-inkling2"
-    PROFILE="inkling2"
     ;;
   qwen4-35b-a3b-gsq)
     TARGET_CONTAINER="glasswing-ninfer-qwen4gsq"
@@ -216,14 +196,20 @@ case "$MODEL_ID" in
     TARGET_SERVICE="ninfer-qwen4gsq"
     PROFILE="qwen4gsq"
     ;;
-  qwen3.8-27b-uncensored)
-    TARGET_CONTAINER="glasswing-ninfer-qwen38uncensored"
-    TARGET_PORT="$PORT_QWEN38UNCENSORED"
-    TARGET_SERVICE="ninfer-qwen38uncensored"
-    PROFILE="qwen38uncensored"
+  qwen4-35b-a3b-gsq-iq3xxs-uncensored)
+    TARGET_CONTAINER="glasswing-ninfer-qwen4gsq3xxsunc"
+    TARGET_PORT="$PORT_QWEN4GSQ3XXSUNC"
+    TARGET_SERVICE="ninfer-qwen4gsq3xxsunc"
+    PROFILE="qwen4gsq3xxsunc"
+    ;;
+  muse-glimmer-1.5-30b-iq3xxs)
+    TARGET_CONTAINER="glasswing-ninfer-museglimmer"
+    TARGET_PORT="$PORT_MUSEGLIMMER"
+    TARGET_SERVICE="ninfer-museglimmer"
+    PROFILE="museglimmer"
     ;;
   *)
-    echo "[FAIL] Unknown model ID: $MODEL_ID (expected qwen3.8-27b, qwen3.6-27b, qwen4-35b-a3b, qwen4-35b-a3b-ud, inkling-2-mini, qwen4-35b-a3b-gsq, qwen3.8-27b-uncensored)" >&2
+    echo "[FAIL] Unknown model ID: $MODEL_ID (expected qwen4-35b-a3b-ud, qwen4-35b-a3b-gsq, qwen4-35b-a3b-gsq-iq3xxs-uncensored, muse-glimmer-1.5-30b-iq3xxs)" >&2
     exit 2
     ;;
 esac

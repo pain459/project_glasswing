@@ -23,8 +23,8 @@ Design:
 Environment (same as brief.py):
   TELEGRAM_BOT_TOKEN   Bot API token (required)
   TELEGRAM_CHAT_ID     Authorized chat ID (required)
-  NINFER_URL           e.g. http://glasswing-ninfer:8080
-  NINFER_MODEL         e.g. qwen3.8-27b
+  NINFER_URL           e.g. http://glasswing-ninfer-qwen4gsq3xxsunc:8080
+  NINFER_MODEL         e.g. qwen4-35b-a3b-gsq-iq3xxs-uncensored
   NINFER_API_KEY       NInfer API key (required)
   KUMA_URL, KUMA_API_TOKEN, BESZEL_URL, BESZEL_API_KEY,
   OPENOBSERVE_URL, OPENOBSERVE_EMAIL, OPENOBSERVE_PASSWORD,

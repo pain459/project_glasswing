@@ -23,8 +23,8 @@ Design references: `Ref - project_glasswing - Agent Dreaming Research` and
   demand from the Dagu UI at `:3014`.
 - **Model:** uses whichever model is **actively loaded on the GPU**. The
   dreamer probes running NInfer containers
-  (`glasswing-ninfer{,-qwen4,-qwen4ud,-inkling2,-qwen4gsq,-qwen38uncensored}`
-  on `:8080`); if one has a loaded model, that model is used. If nothing is
+  (`glasswing-ninfer-{qwen4ud,qwen4gsq,qwen4gsq3xxsunc,museglimmer}` on
+  `:8080`); if one has a loaded model, that model is used. If nothing is
   loaded, it loads `DREAM_LOAD_MODEL` (default `qwen4-35b-a3b-gsq` —
   Qwen4 35B MoE GSQ-RCO IQ3_S) via NInfer's resume/load endpoint and waits
   for residency to confirm. `DREAM_MODEL=<id>` always forces a model.
@@ -51,7 +51,7 @@ Notes must be **at least `DREAM_MIN_AGE_DAYS` old** to be consolidated (default 
 make dream                          # full cycle (uses loaded GPU model, or loads DREAM_LOAD_MODEL)
 make dream DREAM_MODE=plan-only     # safest first run (no inference, no writes)
 make dream DREAM_MODE=dry-run       # full pipeline, zero writes
-make dream DREAM_MODEL=qwen3.8-27b  # force a specific model
+make dream DREAM_MODEL=qwen4-35b-a3b-gsq-iq3xxs-uncensored  # force a specific model
 make dream DREAM_NOTEBOOKS=langserv # ad-hoc subset
 make dream DREAM_EXCLUDE=esp32_worldclock
 ```

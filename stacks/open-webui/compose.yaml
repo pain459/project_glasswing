@@ -14,8 +14,9 @@ services:
 
     environment:
       OTEL_SERVICE_NAME: glasswing-open-webui
-      # Open WebUI supports OpenAI-compatible endpoints. Point it at NInfer.
-      OPENAI_API_BASE_URL: http://glasswing-ninfer:8080/v1
+      # Open WebUI supports OpenAI-compatible endpoints. Point it at the active
+      # profile-gated NInfer service (NINFER_API_KEY is the backend key).
+      OPENAI_API_BASE_URL: http://glasswing-ninfer-qwen4gsq3xxsunc:8080/v1
       OPENAI_API_KEY: ${NINFER_API_KEY:?Required from Infisical}
       WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:?Required from Infisical}
 

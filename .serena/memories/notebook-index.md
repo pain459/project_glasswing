@@ -51,7 +51,7 @@
 # - Code Map - project_glasswing - NInfer Three-Container Model Switching (note:4ghhuwj6m66njtfzu20d) <- supersedes the two-container map; ALL_CONTAINERS/stop_others; LiteLLM needs restart; plugin NINFER_MODELS is OUTSIDE the repo
 # - Decision - project_glasswing - Qwen4 UD Profile Uses MTP Width 2, DFlash2 Deferred (note:epx43sz0sajutie6qelm) <- DFlash2 a wash at 261666; device expert residency is the top remaining experiment (+17% upstream, unproven)
 # - Session - 2026-12-05 - Qwen4 UD-IQ4_XS Profile Live and Benchmarked (note:f0swcsz1u7sn7uz92gq0); retired checkpoint note:1jaxus9buqd2asc3xv2z (superseded)
-# TOPOLOGY: glasswing-ninfer(:18080,27B) / glasswing-ninfer-qwen4(:18081,43GB,profile qwen4) / glasswing-ninfer-qwen4ud(:18082,21.6GB UD,profile qwen4ud). ONE at a time on the RTX 4090.
+# TOPOLOGY (2026-12-24): glasswing-ninfer-{qwen4ud(:18082),qwen4gsq(:18084),qwen4gsq3xxsunc(:18086),museglimmer(:18087)}. ONE at a time on the RTX 4090.
 # DEFAULT MODEL: ~/.config/opencode/opencode.json -> litellm/qwen4-35b-a3b-ud (host config, NOT git-tracked).
 # UNTRACKED LOOSE END: ~/.config/opencode/plugins/ninfer-autoswitch.ts needs qwen4-35b-a3b-ud in NINFER_MODELS; if that host config is reinstalled, autoswitch silently breaks for UD (symptom: LiteLLM "Invalid model name").
 # ROLLBACK: docker compose -f stacks/ninfer/compose.yaml --profile qwen4 start ninfer-qwen4
@@ -84,3 +84,7 @@
 # - Fix - project_glasswing - Dreaming Worker Overwrote Notes (note:ngcf2le0k1i46l6fgab5) <- READ FIRST: list API returns EMPTY content; never PATCH from list items; full recovery runbook (OpenCode session DB + archived notebook); 44 notes restored 2026-12-20
 # - Session - 2026-12-20 - Agent Dreaming Research and Phase 1 Build (note:9wnr9tjfwsmalpbk2sw0) [superseded into Digest - 2026-12 - project_glasswing]
 # Trigger: make dream (DREAM_MODE=plan-only|dry-run|full; DREAM_MIN_AGE_DAYS default 0; DREAM_MODEL/DREAM_LOAD_MODEL overrides); secrets: Infisical /dreaming; plan-only verified live.
+# NInfer cleanup (2026-12-24): 5 old models removed (inkling-2-mini, qwen3.8-27b, qwen3.6-27b, qwen4-35b-a3b, qwen3.8-27b-uncensored); 4 NInfer models remain; ~199 GiB freed.
+# - Code Map - project_glasswing - NInfer Profile-Gated Model Switching (note:rrapbnm8o1a0472wt15b)
+# - Ref - project_glasswing - Active NInfer Model Inventory (note:be34lr40z5r9ye4thukp)
+# - Session - 2026-12-24 - WaveCut Model Onboarding and Old Model Cleanup (note:747do1xkmscfw3ldgbdb)

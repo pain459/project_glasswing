@@ -298,10 +298,11 @@ make network
 make restart-all JOBS=4
 ```
 
-`restart-all` deploys Infisical first, then NInfer and TEI, then the remaining
-stacks four at a time with per-stack logs. The first NInfer start loads
-`qwen3.8-27b` (about 20 GB) from `/mnt/storage/models/`, so allow
-time and disk on `/mnt/storage`; `make up STACK=ninfer` reports progress.
+`restart-all` deploys Infisical first, then TEI and the remaining stacks four
+at a time with per-stack logs. NInfer profiles are opt-in: download the pinned
+artifacts listed in `stacks/ninfer/models.lock.json` into
+`/mnt/storage/ninfer/models/` and start one profile with
+`make ninfer-model MODEL=<id>` (allow time and disk on `/mnt/storage`).
 
 Then generate and verify the access map and preflight the host:
 

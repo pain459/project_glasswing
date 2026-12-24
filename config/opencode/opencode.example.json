@@ -12,31 +12,31 @@
         "apiKey": "REPLACE_WITH_LITELLM_MASTER_KEY"
       },
       "models": {
-        "qwen3.8-27b": {
-          "name": "Qwen 3.8 27B",
-          "limit": {
-            "context": 128000,
-            "output": 8192
-          }
-        },
-        "qwen3.6-27b": {
-          "name": "Qwen 3.6 27B",
-          "limit": {
-            "context": 128000,
-            "output": 8192
-          }
-        },
-        "qwen4-35b-a3b": {
-          "name": "Qwen4 35B MoE",
-          "limit": {
-            "context": 262144,
-            "output": 8192
-          }
-        },
         "qwen4-35b-a3b-ud": {
           "name": "Qwen4 35B MoE (UD-IQ4_XS)",
           "limit": {
             "context": 262144,
+            "output": 8192
+          }
+        },
+        "qwen4-35b-a3b-gsq": {
+          "name": "Qwen4 35B MoE (GSQ-RCO IQ3_S)",
+          "limit": {
+            "context": 262144,
+            "output": 8192
+          }
+        },
+        "qwen4-35b-a3b-gsq-iq3xxs-uncensored": {
+          "name": "Qwen4 35B MoE (GSQ-RCO IQ3_XXS Uncensored)",
+          "limit": {
+            "context": 262144,
+            "output": 8192
+          }
+        },
+        "muse-glimmer-1.5-30b-iq3xxs": {
+          "name": "Muse Glimmer 1.5 30B (GSQ-RCO IQ3_XXS)",
+          "limit": {
+            "context": 1048576,
             "output": 8192
           }
         }

@@ -224,7 +224,7 @@ Every lifecycle target calls the same `run_compose` macro. It validates the stac
 
 | Stack | Port(s) | Purpose |
 | --- | --- | --- |
-| `ninfer` | 18080 | Local LLM inference on the RTX 4090 (NInfer, native model suspend/resume) |
+| `ninfer` | 18082, 18084, 18086, 18087 | Profile-gated NInfer inference on the RTX 4090 (one resident model) |
 | `litellm` | 3035 | OpenAI-compatible gateway with token and cost tracking |
 | `flowise` | 3002 | Visual agent flows |
 | `uptime-kuma` | 3003 | Availability checks |
@@ -292,19 +292,17 @@ redeploy with `make up STACK=serena`. Run `make mcp-preflight` after changing
 any MCP stack and `make ai-preflight` after changing the native OpenCode or
 NInfer configuration.
 
-NInfer and host OpenCode share one inference baseline: 128k context, 8k
-generation, temperature 0.3, thinking disabled, and an `rk4v4` KV cache
-(4-bit keys and values). The KV headroom is set to zero and device snapshot
-slots to one, which keeps the whole model on the 4090 at the full 128k
-context; the preflight fails rather than warns when residency drops. Embeddings
-run on TEI (`stacks/tei/`), so they never compete with the coding model for
-VRAM.
+NInfer runs profile-gated services on the RTX 4090 — exactly one model
+container at a time, switched automatically by the global OpenCode plugin via
+`make ninfer-model MODEL=<id>`. Active models are the Qwen4 35B MoE UD-IQ4_XS,
+GSQ-RCO IQ3_S, and uncensored IQ3_XXS builds plus Muse Glimmer 1.5 30B (1M
+context, `int8` KV). See `stacks/ninfer/README.md` and `models.lock.json` for
+the pinned artifacts and settings. Embeddings run on TEI (`stacks/tei/`), so
+they never compete with the coding model for VRAM.
 
-`qwen3.8-27b` is the primary model and `qwen3.6-27b` is the failback, both on
-the same budget. Model switching is native to NInfer (suspend/resume, no
-container restart). `make ai-preflight` validates the container settings, the
-effective host OpenCode model configuration, GPU residency, embedding
-co-residency, VRAM headroom, and a real standalone prompt.
+LiteLLM is the only provider path from OpenCode; `make ai-preflight` validates
+the container settings, the effective host OpenCode model configuration, GPU
+visibility, and a real standalone prompt.
 
 ## Release pipeline (Forgejo)
 

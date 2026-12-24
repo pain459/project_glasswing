@@ -50,8 +50,8 @@ steps:
           -e OPENOBSERVE_EMAIL="$ZO_ROOT_USER_EMAIL" \
           -e OPENOBSERVE_PASSWORD="$ZO_ROOT_USER_PASSWORD" \
           -e TZ="$GLASSWING_TZ" \
-          -e NINFER_URL="http://glasswing-ninfer:8080" \
-          -e NINFER_MODEL="qwen3.8-27b" \
+          -e NINFER_URL="http://glasswing-ninfer-qwen4gsq3xxsunc:8080" \
+          -e NINFER_MODEL="qwen4-35b-a3b-gsq-iq3xxs-uncensored" \
           -e NINFER_API_KEY \
           -e KUMA_URL="http://glasswing-uptime-kuma:3001" \
           -e BESZEL_URL="http://glasswing-beszel:8090" \

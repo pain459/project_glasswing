@@ -397,7 +397,7 @@ if container not in names:
 
 # 2. Port variable. Two traps, both hit by the first run:
 #    a) Anchor AFTER the last existing PORT_* assignment. Anchoring on the
-#       first match splices the new line into the middle of PORT_27B's own
+#       first match splices the new line into the middle of a PORT_* assignment
 #       assignment and leaves it empty.
 #    b) Carry the real default. An empty `${VAR:-}` fallback resolves to an
 #       empty string when no .env sets it, and the health probe then builds

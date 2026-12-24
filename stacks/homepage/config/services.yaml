@@ -98,10 +98,10 @@
         siteMonitor: http://192.168.68.62:3035/health/liveliness
     - NInfer:
         icon: mdi-robot
-        href: http://192.168.68.62:18080
+        href: http://192.168.68.62:18086
         description: RTX 4090 · Native LLM Inference — one model resident at a time
-        # No container field: the 27B container is only up when no other model
-        # holds the GPU, so Docker status would show "exited" most of the time
+        # No container field: each profile-gated NInfer container is only up when
+        # it holds the GPU, so Docker status shows "exited" most of the time
         # even when inference is available. The widgets below are the real
         # signal — they ask LiteLLM (the only path to every NInfer model)
         # which model is running and whether any are reachable.

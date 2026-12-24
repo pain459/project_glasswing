@@ -39,16 +39,16 @@ WITH_OPENCODE=0
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-NINFER_CONTAINER="${NINFER_CONTAINER:-glasswing-ninfer}"
-NINFER_URL="${NINFER_URL:-http://192.168.68.62:18080}"
-NINFER_MODEL="${NINFER_MODEL:-qwen3.8-27b}"
+NINFER_CONTAINER="${NINFER_CONTAINER:-glasswing-ninfer-qwen4gsq3xxsunc}"
+NINFER_URL="${NINFER_URL:-http://192.168.68.62:18086}"
+NINFER_MODEL="${NINFER_MODEL:-qwen4-35b-a3b-gsq-iq3xxs-uncensored}"
 NINFER_API_KEY="${NINFER_API_KEY:-}"
 
 # LiteLLM is the only path OpenCode uses; NInfer is the backend behind it.
 LITELLM_CONTAINER="${LITELLM_CONTAINER:-glasswing-litellm}"
 LITELLM_URL="${LITELLM_URL:-http://192.168.68.62:3035}"
-LITELLM_MODEL="${LITELLM_MODEL:-qwen3.8-27b}"
-LITELLM_FAILBACK_MODEL="${LITELLM_FAILBACK_MODEL:-qwen3.6-27b}"
+LITELLM_MODEL="${LITELLM_MODEL:-qwen4-35b-a3b-gsq-iq3xxs-uncensored}"
+LITELLM_FAILBACK_MODEL="${LITELLM_FAILBACK_MODEL:-qwen4-35b-a3b-gsq-iq3xxs-uncensored}"
 LITELLM_MASTER_KEY="${LITELLM_MASTER_KEY:-}"
 
 # OpenCode (host-installed)
@@ -74,7 +74,7 @@ ninfer_curl() {
 # ---------------------------------------------------------------------------
 log "Checking NInfer container..."
 if ! docker inspect "$NINFER_CONTAINER" >/dev/null 2>&1; then
-  fail "$NINFER_CONTAINER is not running (make up STACK=ninfer)"
+  fail "$NINFER_CONTAINER is not running (make ninfer-model MODEL=qwen4-35b-a3b-gsq-iq3xxs-uncensored)"
 fi
 pass "NInfer container is running: $NINFER_CONTAINER"
 

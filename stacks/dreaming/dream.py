@@ -747,9 +747,8 @@ def main():
     cfg.ninfer_key = env("NINFER_API_KEY")
     cfg.ninfer_candidates = [u.strip() for u in env(
         "NINFER_CANDIDATES",
-        "http://glasswing-ninfer:8080,http://glasswing-ninfer-qwen4:8080,"
-        "http://glasswing-ninfer-qwen4ud:8080,http://glasswing-ninfer-inkling2:8080,"
-        "http://glasswing-ninfer-qwen4gsq:8080,http://glasswing-ninfer-qwen38uncensored:8080"
+        "http://glasswing-ninfer-qwen4ud:8080,http://glasswing-ninfer-qwen4gsq:8080,"
+        "http://glasswing-ninfer-qwen4gsq3xxsunc:8080,http://glasswing-ninfer-museglimmer:8080"
     ).split(",") if u.strip()]
     cfg.dream_model = env("DREAM_MODEL")
     cfg.dream_load_model = env("DREAM_LOAD_MODEL", "qwen4-35b-a3b-gsq")

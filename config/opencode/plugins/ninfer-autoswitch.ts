@@ -13,15 +13,14 @@ import { resolve } from "node:path";
  * health-gates on the LAN IP, and verifies exactly one NInfer container is
  * running. The hook awaits completion before OpenCode dispatches the request.
  *
- * Model -> service mapping:
- *   qwen3.8-27b      -> glasswing-ninfer         (:18080)
- *   qwen3.6-27b      -> glasswing-ninfer         (:18080)
- *   qwen4-35b-a3b    -> glasswing-ninfer-qwen4   (:18081)
- *   qwen4-35b-a3b-ud -> glasswing-ninfer-qwen4ud (:18082)
+ * Model -> service mapping (see stacks/ninfer/reconcile-model.sh):
+ *   qwen4-35b-a3b-ud                    -> glasswing-ninfer-qwen4ud       (:18082)
+ *   qwen4-35b-a3b-gsq                   -> glasswing-ninfer-qwen4gsq      (:18084)
+ *   qwen4-35b-a3b-gsq-iq3xxs-uncensored -> glasswing-ninfer-qwen4gsq3xxsunc (:18086)
+ *   muse-glimmer-1.5-30b-iq3xxs         -> glasswing-ninfer-museglimmer   (:18087)
  *
- * 27B <-> 27B switching is handled natively by NInfer's model-suspend; the
- * reconcile script is a no-op when the target is already healthy. Only
- * cross-service switches (27B <-> qwen4) trigger a container handoff.
+ * The reconcile script is a no-op when the target is already healthy; only
+ * cross-service switches trigger a container handoff.
  *
  * Repo root resolution: walks up from the session's working directory looking
  * for stacks/ninfer/reconcile-model.sh. If not found (non-Glasswing project),
@@ -31,16 +30,13 @@ import { resolve } from "node:path";
  * so two concurrent hooks don't race the reconcile script.
  */
 
-// Model ID -> whether it needs the qwen4 profile (affects nothing here; the
-// reconcile script handles it). Kept as a set for clarity and future use.
+// NInfer model IDs routed through LiteLLM; the reconcile script maps each to
+// its profile-gated container. Kept as a set for clarity and future use.
 const NINFER_MODELS = new Set([
-  "qwen3.8-27b",
-  "qwen3.6-27b",
-  "qwen4-35b-a3b",
   "qwen4-35b-a3b-ud",
-  "inkling-2-mini",
   "qwen4-35b-a3b-gsq",
-  "qwen3.8-27b-uncensored",
+  "qwen4-35b-a3b-gsq-iq3xxs-uncensored",
+  "muse-glimmer-1.5-30b-iq3xxs",
 ]);
 
 // The uncensored_art stack: a vision-capable uncensored orchestrator

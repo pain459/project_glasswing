@@ -8,25 +8,27 @@ Local AI inference, agent workflows, observability, and RAG — all running on t
 
 > **Local LLM inference on NVIDIA RTX 4090**
 
-- **URL:** [http://192.168.68.62:18080](http://192.168.68.62:18080)
-- **Port:** `:18080`
-- **Container:** `glasswing-ninfer`
+- **URL:** [http://192.168.68.62:18086](http://192.168.68.62:18086)
+- **Port:** `:18086` (active default profile; others on `:18082`, `:18084`, `:18087`)
+- **Container:** `glasswing-ninfer-qwen4gsq3xxsunc` (one profile-gated container at a time)
 - **Stack:** `stacks/ninfer/`
 
 ### How it works
 
-NInfer serves OpenAI-compatible chat completions on the RTX 4090. The primary
-model is `qwen3.8-27b` (27B, 128k context, DFlash2 speculation); `qwen3.6-27b`
-is the failback on the same router. NInfer's native router suspends and resumes
-models in place (no container restarts). NInfer is the sole GPU workload on the
-RTX 4090; `scripts/gpu-mode.sh status` reports GPU and NInfer state.
+NInfer serves OpenAI-compatible chat completions on the RTX 4090. Every model
+runs in its own profile-gated service; `make ninfer-model MODEL=<id>` stops all
+other NInfer containers and starts the target. Active models: `qwen4-35b-a3b-ud`,
+`qwen4-35b-a3b-gsq`, `qwen4-35b-a3b-gsq-iq3xxs-uncensored`, and
+`muse-glimmer-1.5-30b-iq3xxs` (1M context, `int8` KV). NInfer is the sole GPU
+workload on the RTX 4090; `scripts/gpu-mode.sh status` reports GPU and NInfer
+state.
 
 ```
 Client (Flowise, AnythingLLM, LiteLLM/OpenCode)
     │
     │  HTTP POST /v1/chat/completions  (Bearer NINFER_API_KEY)
     ▼
-NInfer :18080 (qwen3.8-27b primary, qwen3.6-27b failback)
+NInfer :18086 (qwen4-35b-a3b-gsq-iq3xxs-uncensored)
 ```
 
 ### GPU passthrough

@@ -20,82 +20,23 @@
 #                       at ₹94.91/USD. USD is display-only; ₹ is the primary basis.
 #
 # Inference backend: NInfer (replaces vLLM, 2026-12-02).
-#   Primary:  glasswing-ninfer:8080  (LAN port 18080)
-#   Failback: same router — NInfer's native router suspends/resumes models
-#             in place (models-switch-seconds=30); no second container.
+#   Profile-gated services, one resident model on the RTX 4090; switch via
+#   `make ninfer-model MODEL=<id>`. LiteLLM is the only provider path.
 # Embeddings: TEI (glasswing-tei:80, port 3046) — not routed through LiteLLM.
 
 # To add a new model, append to model_list. The model_name is what
 # OpenCode (or any client) uses in the API request.
 
 model_list:
-  # ── Primary coding model ─────────────────────────────────────
-  # Qwen 3.8 27B served by NInfer (DFlash2 speculation, rk4v4 KV,
-  # 128K context, no-thinking). See stacks/ninfer/config/models.ini.
-  - model_name: qwen3.8-27b
-    litellm_params:
-      model: openai/qwen3.8-27b
-      api_base: http://ninfer:8080/v1
-      api_key: os.environ/NINFER_API_KEY
-      # Electricity-based pricing, 2026-11-15 wall-meter calibration (₹9/kWh).
-      # Wall draw 19.075 kWh = ₹171.68 over 163 h (Nov 9-15).
-      # Equipment 41W + server idle 24W → cached tokens.
-      # AI compute (prefill + generation) → fresh input + output tokens.
-      # Cached: ₹0.59/MTok ($0.0062), Input: ₹4.36/MTok ($0.0459), Output: ₹132.16/MTok ($1.3925)
-      input_cost_per_token: 0.0000000459
-      output_cost_per_token: 0.0000013925
-      cache_read_input_token_cost: 0.0000000062
-
-  # ── Failback coding model ────────────────────────────────────
-  # Qwen 3.6 27B served by the same NInfer router (MTP speculation).
-  # The router suspends the primary and resumes this model in place;
-  # no container switch is involved.
-  - model_name: qwen3.6-27b
-    litellm_params:
-      model: openai/qwen3.6-27b
-      api_base: http://ninfer:8080/v1
-      api_key: os.environ/NINFER_API_KEY
-      # Same rates as primary (see qwen3.8-27b entry).
-      input_cost_per_token: 0.0000000459
-      output_cost_per_token: 0.0000013925
-      cache_read_input_token_cost: 0.0000000062
-
-  # ── Opt-in experimental model ───────────────────────────────────
-  # Qwen4-35B-A3B served by the profile-gated glasswing-ninfer-qwen4
-  # service (MTP width 2, 256K context). Requires `--profile qwen4` to be
-  # started; unavailable otherwise. Never run it alongside glasswing-ninfer.
-  # Pricing is provisional: same wall-meter calibration as the 27B until a
-  # dedicated Qwen4 power measurement is made.
-  - model_name: qwen4-35b-a3b
-    litellm_params:
-      model: openai/qwen4-35b-a3b
-      api_base: http://ninfer-qwen4:8080/v1
-      api_key: os.environ/NINFER_API_KEY
-      input_cost_per_token: 0.0000000459
-      output_cost_per_token: 0.0000013925
-      cache_read_input_token_cost: 0.0000000062
-
   # ── Opt-in experimental model: UD-IQ4_XS build ──────────────────
   # Qwen4-35B-A3B served by the profile-gated glasswing-ninfer-qwen4ud
   # service (MTP width 2, 256K context) from the published WaveCut
   # UD-IQ4_XS artifact (21.6 GB) on ninfer-all 2026-12-04.5.
   # Requires `--profile qwen4ud` to be started; unavailable otherwise.
-  # Never run it alongside glasswing-ninfer or glasswing-ninfer-qwen4.
-  # Pricing is provisional: same wall-meter calibration as the 27B until a
-  # dedicated UD-IQ4_XS power measurement is made.
   - model_name: qwen4-35b-a3b-ud
     litellm_params:
       model: openai/qwen4-35b-a3b-ud
       api_base: http://ninfer-qwen4ud:8080/v1
-      api_key: os.environ/NINFER_API_KEY
-      input_cost_per_token: 0.0000000459
-      output_cost_per_token: 0.0000013925
-      cache_read_input_token_cost: 0.0000000062
-
-  - model_name: inkling-2-mini
-    litellm_params:
-      model: openai/inkling-2-mini
-      api_base: http://ninfer-inkling2:8080/v1
       api_key: os.environ/NINFER_API_KEY
       input_cost_per_token: 0.0000000459
       output_cost_per_token: 0.0000013925
@@ -106,18 +47,27 @@ model_list:
       model: openai/qwen4-35b-a3b-gsq
       api_base: http://ninfer-qwen4gsq:8080/v1
       api_key: os.environ/NINFER_API_KEY
-      input_cost_per_token: 4.59E-8
+      input_cost_per_token: 0.0000000459
       output_cost_per_token: 0.0000013925
-      cache_read_input_token_cost: 6.2E-9
+      cache_read_input_token_cost: 0.0000000062
 
-  - model_name: qwen3.8-27b-uncensored
+  - model_name: qwen4-35b-a3b-gsq-iq3xxs-uncensored
     litellm_params:
-      model: openai/qwen3.8-27b-uncensored
-      api_base: http://ninfer-qwen38uncensored:8080/v1
+      model: openai/qwen4-35b-a3b-gsq-iq3xxs-uncensored
+      api_base: http://ninfer-qwen4gsq3xxsunc:8080/v1
       api_key: os.environ/NINFER_API_KEY
-      input_cost_per_token: 4.59E-8
+      input_cost_per_token: 0.0000000459
       output_cost_per_token: 0.0000013925
-      cache_read_input_token_cost: 6.2E-9
+      cache_read_input_token_cost: 0.0000000062
+
+  - model_name: muse-glimmer-1.5-30b-iq3xxs
+    litellm_params:
+      model: openai/muse-glimmer-1.5-30b-iq3xxs
+      api_base: http://ninfer-museglimmer:8080/v1
+      api_key: os.environ/NINFER_API_KEY
+      input_cost_per_token: 0.0000000459
+      output_cost_per_token: 0.0000013925
+      cache_read_input_token_cost: 0.0000000062
 
 litellm_settings:
   # Drop unsupported params instead of failing
