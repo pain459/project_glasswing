@@ -3,7 +3,7 @@
 The dreaming cycle is the third leg of the Glasswing memory trifecta:
 
 1. **Open Notebook** — the ledger (long-term memory, searched by agents)
-2. **Serena** — repository symbols (code intelligence)
+2. **codeintel-mcp** — repository symbols (code intelligence: pre-indexed tree-sitter + Zoekt; replaced Serena 2026-12-27)
 3. **Dreaming** — this stack: nightly offline consolidation that keeps the
    ledger worth reading
 
