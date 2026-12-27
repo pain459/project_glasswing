@@ -61,9 +61,9 @@
       "url": "http://127.0.0.1:8002/mcp",
       "oauth": false
     },
-    "serena": {
+    "codeintel": {
       "type": "remote",
-      "url": "http://192.168.68.62:9121/mcp",
+      "url": "http://192.168.68.62:8081/mcp",
       "oauth": false
     },
     "rea": {

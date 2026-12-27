@@ -347,7 +347,7 @@ mcp-preflight:
 	@status=0; \
 	 python3 scripts/mcp-preflight.py --name open-notebook http://127.0.0.1:8001/mcp || status=1; \
 	 python3 scripts/mcp-preflight.py --name steel http://127.0.0.1:8002/mcp || status=1; \
-	 python3 scripts/mcp-preflight.py --name serena http://127.0.0.1:9121/mcp || status=1; \
+	 python3 scripts/mcp-preflight.py --name codeintel http://192.168.68.62:8081/mcp || status=1; \
 	 python3 scripts/mcp-preflight.py --name searxng http://127.0.0.1:8005/mcp || status=1; \
 	 exit $$status
 

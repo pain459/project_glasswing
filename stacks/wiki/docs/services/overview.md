@@ -36,7 +36,7 @@ Complete list of all Glasswing services organized by category. Click any service
 |---------|------|-----------|-------------|
 | [Open Notebook MCP](/services/mcp-servers.md#open-notebook-mcp) | `:8502` | `glasswing-open-notebook-mcp` | Knowledge base |
 | [Steel MCP](/services/mcp-servers.md#steel-mcp) | `:3100` | `glasswing-steel-mcp` | Browser automation |
-| [Serena MCP](/services/mcp-servers.md#serena-mcp) | `:24282` | `glasswing-serena` | Code intelligence |
+| [Codeintel MCP](/services/mcp-servers.md#codeintel-mcp) | `:8081` | `codeintel-mcp-1` | Code intelligence |
 | [REA MCP](/services/mcp-servers.md#rea-mcp) | `:8003` | `glasswing-rea-mcp` | Reverse engineering |
 | [Sequential Thinking MCP](/services/mcp-servers.md#sequential-thinking-mcp) | `:8004` | `glasswing-sequential-thinking-mcp` | Working memory |
 | [SearXNG MCP](/services/mcp-servers.md#searxng-mcp) | `:8005` | `glasswing-searxng-mcp` | Search MCP |

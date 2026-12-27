@@ -214,7 +214,7 @@ Every lifecycle target calls the same `run_compose` macro. It validates the stac
 `up` also runs optional hooks owned by the stack: `stacks/<name>/pre-up.sh` before the Compose command and `stacks/<name>/post-up.sh` once the stack is healthy. Setup and validation live next to the stack instead of in extra top-level commands:
 
 - `make up STACK=ninfer` starts the inference backend (NInfer suspends/resumes models natively; no one-awake-model bookkeeping needed).
-- `make up STACK=open-notebook-mcp`, `make up STACK=steel-mcp`, and `make up STACK=serena` each start one MCP service and run a protocol-level post-up check.
+- `make up STACK=open-notebook-mcp` and `make up STACK=steel-mcp` each start one MCP service and run a protocol-level post-up check.
 
 `make gpu-status` and `make ai-preflight` remain available for re-running one step without a redeploy.
 
@@ -247,7 +247,7 @@ Every lifecycle target calls the same `run_compose` macro. It validates the stac
 | `open-notebook` | 8502, 5055 | Research workflows |
 | `open-notebook-mcp` | 127.0.0.1:8001 | Host-only Open Notebook MCP |
 | `steel-mcp` | 127.0.0.1:8002 | Host-only browser MCP |
-| `serena` | 127.0.0.1:9121, 127.0.0.1:24282 | Host-only code intelligence MCP and dashboard |
+| `codeintel` (external) | 192.168.68.62:8081 | Code intelligence MCP + admin UI (separate repo) |
 | `beszel` | 8090 | Host health |
 | `glances` | 61208 | Host system monitor (feeds Homepage widgets) |
 | `portainer` | 9443 | Container management |
@@ -281,16 +281,16 @@ files, never symlinks. See [config/opencode/README.md](config/opencode/README.md
 | --- | --- | --- | --- |
 | Open Notebook | `http://127.0.0.1:8001/mcp` | `make up STACK=open-notebook-mcp` | `/open-notebook` |
 | Steel | `http://127.0.0.1:8002/mcp` | `make up STACK=steel-mcp` | `/steel` (global values only for the gateway) |
-| Serena | `http://127.0.0.1:9121/mcp` | `make up STACK=serena` | `/serena` (global values only) |
+| Codeintel | `http://192.168.68.62:8081/mcp` | external repo `codeintel-mcp` | (registered globally; no Infisical path) |
 | REA | `http://127.0.0.1:8003/mcp` | `make up STACK=rea-mcp` | `/rea-mcp` |
 | Sequential Thinking | `http://127.0.0.1:8004/mcp` | `make up STACK=sequential-thinking-mcp` | `/sequential-thinking-mcp` |
 | SearXNG | `http://127.0.0.1:8005/mcp` | `make up STACK=searxng` | `/searxng` |
 
-Serena's active project is set from the single mount line in
-`stacks/serena/repos.env` (gitignored). Change that line to switch repos, then
-redeploy with `make up STACK=serena`. Run `make mcp-preflight` after changing
-any MCP stack and `make ai-preflight` after changing the native OpenCode or
-NInfer configuration.
+Code intelligence is served by the external `codeintel-mcp` repo (single-host
+Docker Compose, `http://192.168.68.62:8081`). Register repos via its admin UI or
+`POST /repos`; the index auto-syncs upstream on a timer. Run `make mcp-preflight`
+after changing any MCP stack and `make ai-preflight` after changing the native
+OpenCode or NInfer configuration.
 
 NInfer runs profile-gated services on the RTX 4090 — exactly one model
 container at a time, switched automatically by the global OpenCode plugin via

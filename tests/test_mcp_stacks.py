@@ -94,72 +94,6 @@ class MCPStackTests(unittest.TestCase):
         self.assertIn("--healthEndpoint /healthz", dockerfile)
         self.assertIn("HEALTHCHECK", dockerfile)
 
-    def test_serena_stack(self) -> None:
-        config = compose_config("serena", {"GLASSWING_HOST_IP": "192.168.68.62"})
-        self.assertEqual(config["name"], "glasswing-serena")
-        self.assertEqual(set(config["services"]), {"init-permissions", "serena"})
-
-        init = config["services"]["init-permissions"]
-        self.assertEqual(init["user"], "root")
-        init_command = " ".join(init["command"])
-        self.assertIn("grep -q '^projects:'", init_command)
-        self.assertIn("cp /bootstrap/serena_config.yml", init_command)
-        self.assertIn("serena_config.yml.pre-v2", init_command)
-        self.assertIn("projects: []", init_command)
-        self.assertIn("chmod 600", init_command)
-        init_volumes = {volume["target"]: volume for volume in init["volumes"]}
-        self.assertTrue(init_volumes["/bootstrap/serena_config.yml"]["read_only"])
-
-        service = config["services"]["serena"]
-        self.assertEqual(
-            service["image"],
-            "glasswing/serena:2.1.1-node22",
-        )
-        self.assertIn("build", service)
-        self.assertEqual(service["user"], "1000:1000")
-        self.assertEqual(service["depends_on"]["init-permissions"]["condition"], "service_completed_successfully")
-        self.assertEqual(
-            {(port["host_ip"], port["published"], port["target"]) for port in service["ports"]},
-            {("127.0.0.1", "9121", 9121), ("192.168.68.62", "24282", 24282)},
-        )
-
-        volumes = {volume["target"]: volume for volume in service["volumes"]}
-        self.assertEqual(volumes["/workspaces/serena/config"]["type"], "volume")
-        self.assertNotIn("/workspaces/serena/config/serena_config.yml", volumes)
-        self.assertNotIn(":latest", service["image"])
-
-        dockerfile = (REPO / "stacks" / "serena" / "Dockerfile").read_text()
-        self.assertIn(
-            "ghcr.io/oraios/serena@sha256:0b0ff857c2eca5094aa3b4f406e58ba3cacf647b20d237adcfbbeadffc14cd65",
-            dockerfile,
-        )
-        self.assertIn("/usr/local/bin/node", dockerfile)
-        self.assertIn("/usr/local/bin/uvx", dockerfile)
-        self.assertIn("useradd --uid 1000", dockerfile)
-        self.assertIn("NPM_CONFIG_CACHE=/tmp/npm-cache", dockerfile)
-        self.assertIn("UV_CACHE_DIR=/tmp/uv-cache", dockerfile)
-        self.assertIn("UV_PYTHON_INSTALL_DIR=/tmp/uv-python", dockerfile)
-        self.assertIn("UV_TOOL_DIR=/tmp/uv-tools", dockerfile)
-
-        project_config = (REPO / ".serena" / "project.yml").read_text()
-        self.assertIn("language_servers:", project_config)
-        self.assertIn("- python", project_config)
-        self.assertIn("- bash", project_config)
-
-        serena_config = (stack := REPO / "stacks" / "serena" / "config" / "serena_config.yml").read_text()
-        self.assertIn("projects: []", serena_config, f"missing required projects key in {stack}")
-
-    def test_serena_override(self) -> None:
-        stack = REPO / "stacks" / "serena"
-        # The override is generated from repos.env by pre-up.sh; verify the
-        # committed repos.env.example drives the expected active project mount.
-        repos_example = (stack / "repos.env.example").read_text()
-        self.assertIn("/workspace/project_glasswing", repos_example)
-        # The generated override should set --project and the volume mount.
-        override = (stack / "compose.override.yaml").read_text()
-        self.assertIn("--project", override)
-        self.assertIn("/workspace/project_glasswing", override)
-
     def test_containerized_opencode_removed(self) -> None:
         self.assertFalse(
             (REPO / "stacks" / "opencode" / "compose.yaml").exists(),
@@ -195,7 +129,7 @@ class MCPStackTests(unittest.TestCase):
         self.assertEqual([], failures, "obsolete OpenCode deployment references:\n" + "\n".join(failures))
 
         readme = (REPO / "README.md").read_text()
-        for endpoint in ("127.0.0.1:8001", "127.0.0.1:8002", "127.0.0.1:9121"):
+        for endpoint in ("127.0.0.1:8001", "127.0.0.1:8002", "192.168.68.62:8081"):
             self.assertIn(endpoint, readme)
         self.assertIn("host-installed OpenCode", readme)
 
@@ -227,7 +161,7 @@ class MCPStackTests(unittest.TestCase):
         self.assertNotIn("ollama", example["providers"])
         mcp_urls = {name: value["url"] for name, value in example["mcp"].items()}
         self.assertIn("open-notebook", mcp_urls)
-        self.assertIn("serena", mcp_urls)
+        self.assertIn("codeintel", mcp_urls)
         self.assertIn("searxng", mcp_urls)
 
     def test_mcp_lifecycle_targets_run_protocol_hooks(self) -> None:

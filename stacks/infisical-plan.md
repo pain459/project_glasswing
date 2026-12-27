@@ -85,7 +85,7 @@ by the service they access.
 | Host OpenCode | none | Host-local config at `/home/ravik/.config/opencode/opencode.json` |
 | `open-notebook-mcp` | `/open-notebook` | Reuses `OPEN_NOTEBOOK_PASSWORD`; other values come from `/global` |
 | `steel-mcp` | `/steel` | Uses global values and the internal Steel network endpoint |
-| `serena` | `/serena` | Uses global values; no application secret currently required |
+
 
 ---
 

@@ -96,13 +96,7 @@ stacks:
     build-type: git-fetch
     notes: "Custom-built MCP server — git fetch upstream at build time"
 
-  serena:
-    image: glasswing/serena
-    tag: "2.1.1-node22"
-    mutable: false
-    updated: "2026-10-28"
-    build-type: wrap
-    notes: "Custom-built MCP server — wraps ghcr.io/oraios/serena"
+
 
   sequential-thinking-mcp:
     image: glasswing/sequential-thinking-mcp

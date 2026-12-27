@@ -411,7 +411,6 @@ OpenCode itself is not restored by Compose. Restore or reinstall
 ```bash
 make up STACK=open-notebook-mcp
 make up STACK=steel-mcp
-make up STACK=serena
 make mcp-preflight
 /home/ravik/.opencode/bin/opencode service restart
 /home/ravik/.opencode/bin/opencode mcp list

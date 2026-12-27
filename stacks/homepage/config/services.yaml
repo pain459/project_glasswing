@@ -182,12 +182,12 @@
         container: glasswing-steel-mcp-steel-mcp-1
         siteMonitor: http://192.168.68.62:3100/v1/health
 
-    - Serena MCP:
+    - Codeintel MCP:
         icon: mdi-code-braces-box
-        href: http://192.168.68.62:24282/dashboard/index.html
-        description: Code Intelligence MCP
-        container: glasswing-serena
-        siteMonitor: http://192.168.68.62:24282/dashboard/index.html
+        href: http://192.168.68.62:8081/
+        description: Code Intelligence MCP (tree-sitter symbols + Zoekt search)
+        container: codeintel-mcp-1
+        siteMonitor: http://192.168.68.62:8081/healthz
 
     - REA MCP:
         icon: mdi-magnify-scan

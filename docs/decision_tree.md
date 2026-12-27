@@ -1,25 +1,36 @@
-Date: 2026-11-04
-Repo: project_glasswing     Branch: main     Commit: cbdbf37
-Components: Serena, Open Notebook, Sequential Thinking, Steel, REA
+Date: 2026-12-27
+Repo: project_glasswing     Branch: uncensored_art     Commit: 9f086fb
+Components: codeintel-mcp, Open Notebook, Sequential Thinking, Steel, REA
 Symbols: N/A (infrastructure protocol)
 Keywords: decision tree, protocol flow, MCP servers, agent operating procedure, retrieval order, capture triggers, session lifecycle
 Tags: #mcp-stack #decision-tree #protocol #reference #architecture
 Status: active
-Related: Decision - MCP Stack - Sequential Thinking Integration (note:0mo3x0gqj2wlwb0ebnij), Ref - Sequential Thinking MCP Setup (note:tl0sp26cp7r5p36gfdrv)
+Related: Ref - project_glasswing - Memory Trifecta Protocol (note:kox83r4irmj6ztrz13n0)
 
 ---
 
 # MCP Stack Agent Decision Tree and Protocol Flow
 
-This document captures the complete decision tree for how AI agents operate in this repository using four MCP servers: **Serena** (code intelligence), **Open Notebook** (persistent memory), **Sequential Thinking** (working memory), and **Steel** (browser access). It is derived from the local `AGENTS.md` at `/home/ravik/src_git/project_glasswing/AGENTS.md`.
+This document captures the complete decision tree for how AI agents operate in this
+repository using four MCP servers: **codeintel-mcp** (code intelligence), **Open
+Notebook** (persistent memory), **Sequential Thinking** (working memory), and
+**Steel** (browser access). It is derived from the global `AGENTS.md` at
+`~/.config/opencode/AGENTS.md`.
 
-> **Survey mode** is packaged as the global `repo-survey` skill (`~/.config/opencode/skills/repo-survey/`). Load it with the `skill` tool (ID `repo-survey`) when asked to survey, map, onboard, or document a repo. Serena symbol operations are issued via `serena_repl` (Python), not direct tool calls.
+> **Serena deprecated 2026-12-27.** Code intelligence is served by **codeintel-mcp**
+> (`http://192.168.68.62:8081/mcp`, registered globally as `codeintel`): tree-sitter
+> symbol index in Postgres + Zoekt content search. Tools are called **directly** (no
+> `serena_repl` wrapper). See `docs/serena-replacement-plan.md`.
+
+> **Survey mode** is packaged as the global `repo-survey` skill
+> (`~/.config/opencode/skills/repo-survey/`). Load it with the `skill` tool
+> (ID `repo-survey`) when asked to survey, map, onboard, or document a repo.
 
 ## Server Roles
 
 | Server | Config Key | Role | Analogy |
 |---|---|---|---|
-| **Serena** | `serena` | Code intelligence: symbol-level navigation, editing, diagnostics. **Accessed via `serena_repl` (Python REPL)** — `lsp.*`, `fs.*`, `edit.*` are not direct tools | Eyes & hands on the code |
+| **codeintel-mcp** | `codeintel` | Code intelligence: symbol definitions, references, content search over indexed repos. **Direct MCP tools** (`find_symbol`, `find_references`, `get_definition`, `search_code`, `list_repos`, `job_status`) | Eyes on the code |
 | **Open Notebook** | `open-notebook` | Long-term persistent memory: session history, decisions, code maps, fixes | Disk |
 | **Sequential Thinking** | `sequential-thinking` | Working memory: structured scratchpad, survives compaction | RAM |
 | **Steel** | `steel` | Real browser access: scrape, navigate, interact, screenshot | Web browser |
@@ -27,7 +38,7 @@ This document captures the complete decision tree for how AI agents operate in t
 ## Core Principles
 
 1. **Remember before you look.** Check Open Notebook before exploring code.
-2. **Navigate by symbol, never by brute force.** Use Serena, never repository-wide grep.
+2. **Navigate by symbol, never by brute force.** Use codeintel-mcp `find_symbol`/`find_references`, never repository-wide grep.
 3. **Reason structurally during complex tasks.** >3 connected steps across tools → Sequential Thinking session.
 4. **Capture continuously.** Context compacts silently; write notes before heavy operations.
 5. **Rich answers demand rich notes.** Decompose into focused micro-notes, never monolithic summaries.
@@ -40,18 +51,18 @@ This document captures the complete decision tree for how AI agents operate in t
 ```
 START
   │
-  ├─→ Serena: initial_instructions → activate_project → (symbol ops via serena_repl)
-  │     └─→ Onboarding exists? ─yes─→ read relevant memories
-  │                           └─no──→ run onboarding (once), write_memory
-  │
   ├─→ Open Notebook: list_notebooks
   │     └─→ Project notebook exists? ─yes─→ use it
   │                              └─no──→ create_notebook()
   │
-  ├─→ Open Notebook: search for latest Session/Checkpoint/Run note
-  │     └─→ Read Pending Items & Resume Here
+  ├─→ Open Notebook: read the project Index note (hot-set)
+  │     └─→ read latest Session/Checkpoint/Run note ─→ Pending Items & Resume Here
   │
   ├─→ Open Notebook: search for Code Map notes on relevant components
+  │
+  ├─→ codeintel-mcp: list_repos
+  │     └─→ Is the target repo indexed? ─yes─→ symbol nav available
+  │                                  └─no──→ scoped reads fallback
   │
   ├─→ Sequential Thinking: list_sessions
   │     └─→ Active session exists? ─yes─→ read_session() to resume
@@ -82,15 +93,15 @@ User asks about architecture, config, errors, code location, or past decisions
   │     │   ├─→ Same commit → 100% verified, use snippets directly
   │     │   └─→ Different → git diff --name-only <commit> HEAD -- <files>
   │     │       ├─→ Files unchanged → snippets still verified
-  │     │       └─→ Files changed → snippets stale, re-explore via Serena
+  │     │       └─→ Files changed → snippets stale, re-explore via codeintel-mcp
   │     │
   │     └─→ Zero-roundtrip fast path: answer from notebook, skip disk reads
   │
   ├─→ STEP 2b: Sequential Thinking active session check
   │     └─→ Complex task? → check for existing session, read if found
   │
-  ├─→ STEP 3: Serena navigation (only if nothing in memory covers it)
-  │     └─→ serena_repl: lsp.get_symbols_overview → lsp.find_symbol → lsp.find_referencing_symbols
+  ├─→ STEP 3: codeintel-mcp navigation (only if nothing in memory covers it)
+  │     └─→ find_symbol → find_references → get_definition (direct MCP tools)
   │
   └─→ STEP 4: Verify & cite
         ├─→ Cite note title / source ID / symbol path
@@ -108,7 +119,7 @@ What is the task?
   ├─→ Simple lookup (single tool call)
   │     └─→ Open Notebook search directly, no Sequential Thinking overhead
   │
-  ├─→ Multi-step across 2+ tools (Serena + REA, Serena + Steel, etc.)
+  ├─→ Multi-step across 2+ tools (codeintel + REA, codeintel + Steel, etc.)
   │     └─→ Create Sequential Thinking session
   │         └─→ add_step(evidence) → execute tool → add_step(evidence) → ...
   │
@@ -116,7 +127,7 @@ What is the task?
   │     └─→ Sequential Thinking session (hypotheses, tests, dead ends)
   │
   ├─→ Reverse engineering investigation
-  │     └─→ Sequential Thinking session (binary findings, Serena cross-ref)
+  │     └─→ Sequential Thinking session (binary findings, codeintel cross-ref)
   │
   ├─→ Long web workflow
   │     └─→ Sequential Thinking session (page states, form progress)
@@ -133,30 +144,33 @@ What is the task?
 Need to find code?
   │
   ├─→ Code map exists for this component?
-  │     └─→ YES → go directly to mapped symbol paths via Serena
+  │     └─→ YES → go directly to mapped symbol paths via codeintel-mcp
   │
-  ├─→ No code map, cold start needed?
-  │     └─→ Read root manifests (pyproject.toml, package.json, etc.)
-  │     └─→ Shallow listing (depth ≤ 2) of top-level source dirs
-  │     └─→ serena_repl: lsp.get_symbols_overview on 1-2 candidate files
-  │
-  ├─→ Symbol located?
-  │     ├─→ include_body: false first (signatures only)
-  │     └─→ include_body: true only for symbols you actually need
+  ├─→ Repo indexed in codeintel-mcp? (list_repos)
+  │     ├─→ YES → find_symbol(query, repo) → definitions + occurrences
+  │     └─→ NO  → cold start: read root manifests (pyproject.toml, package.json),
+  │               shallow listing (depth ≤ 2), scoped reads of candidate files
   │
   ├─→ Need callers/usages?
-  │     └─→ serena_repl: lsp.find_referencing_symbols
+  │     └─→ codeintel-mcp find_references(symbol_id)
   │
-  ├─→ Need implementations?
-  │     └─→ serena_repl: lsp.find_implementations
+  ├─→ Need the definition itself?
+  │     └─→ codeintel-mcp get_definition(symbol_id)
   │
-  ├─→ Non-symbol files (Helm, Dockerfiles, properties, SQL)?
-  │     └─→ serena_repl: fs.search_for_pattern with relative_path + context_lines_after: 10-15
+  ├─→ Non-symbol files (Helm, Dockerfiles, properties, SQL, yaml, sh)?
+  │     └─→ codeintel-mcp search_code(query) — Zoekt covers ALL file types
+  │
+  ├─→ Editing? (no symbol-level LSP tools)
+  │     └─→ native edit / replace_content / grep / shell (OpenCode tools)
   │
   └─→ Budget limits:
         ├─→ Scouting: 3-5 calls max, then stop
         └─→ Traversal: 5 consecutive no-progress calls → ask user
 ```
+
+> **Tradeoff:** codeintel references are name-based (tree-sitter), not LSP-semantic —
+> false positives on common names; misses dynamic dispatch. Index is async (stale until
+> sync/re-index). For repos outside the index, fall back to scoped reads.
 
 ---
 
@@ -211,7 +225,7 @@ User says "done" / session ending
   │
   ├─→ 5. Sync fallback buffer (.agent-memory/pending-notes.md)
   │
-  ├─→ 6. Update Serena's notebook-index memory
+  ├─→ 6. Update the Open Notebook Index note (hot-set)
   │
   └─→ 7. Respond to user: session closed
 ```
@@ -252,8 +266,9 @@ Server fails?
   ├─→ Open Notebook unreachable
   │     └─→ Write to .agent-memory/pending-notes.md (local buffer)
   │
-  ├─→ Serena unavailable
-  │     └─→ Tell user, ask for specific files/symbols, do NOT brute-force
+  ├─→ codeintel-mcp unavailable
+  │     └─→ Tell user; fall back to scoped reads (manifests + shallow listing +
+  │         targeted file reads); do NOT brute-force repo-wide grep
   │
   ├─→ Steel unavailable
   │     └─→ Tell user, do NOT shell-scrape fallback
@@ -273,10 +288,11 @@ What knowledge → where does it live?
   ├─→ Decisions, fixes, gotchas, runbooks → Open Notebook (notes)
   ├─→ Code maps (where things live) → Open Notebook (notes)
   ├─→ Specs, designs, external docs → Open Notebook (sources)
-  ├─→ Project onboarding (build/test/layout) → Serena memories
-  ├─→ Index of key Open Notebook notes → Serena memory "notebook-index"
+  ├─→ Project onboarding (build/test/layout) → Open Notebook (index/session notes)
+  ├─→ Index of key Open Notebook notes → Open Notebook Index note
   ├─→ Working reasoning (during a task) → Sequential Thinking (sessions)
-  └─→ The code itself → Repository, read via Serena (source of truth)
+  ├─→ Symbol structure (indexed repos) → codeintel-mcp (Postgres symbols + Zoekt)
+  └─→ The code itself → Repository, read via codeintel-mcp or scoped reads (source of truth)
 ```
 
 ---
@@ -285,8 +301,7 @@ What knowledge → where does it live?
 
 1. **Sequential Thinking = RAM** — working memory, survives compaction, distilled to Open Notebook at task end
 2. **Open Notebook = Disk** — persistent, searchable across sessions and repositories
-3. **Serena = Code eyes** — symbol-first navigation, never brute-force grep
+3. **codeintel-mcp = Code eyes** — symbol-first navigation over indexed repos, never brute-force grep
 4. **Steel = Browser** — scrape-first, session only when interaction needed, release promptly
 5. **Code always wins** over stale notes or memories
 6. **Sanitize everything** — secrets, client data, PII never stored anywhere
-

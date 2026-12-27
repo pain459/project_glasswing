@@ -66,11 +66,11 @@ Host IP: `192.168.68.62` (from `GLASSWING_HOST_IP`, else `stacks/infisical/.env`
 | `open-notebook` | `open_notebook` | http://192.168.68.62:8502 | 8502/tcp | internal+glasswing | LAN |
 | `vector` | `vector` | http://192.168.68.62:8686 | 8686/tcp | glasswing | LAN |
 | `jupyterlab` | `jupyterlab` | http://192.168.68.62:8889 | 8888/tcp | glasswing | LAN |
-| `serena` | `serena` | http://192.168.68.62:9121 | 9121/tcp | glasswing | LAN |
+| `codeintel` | `codeintel` | http://192.168.68.62:8081 | 8081/tcp | external | LAN |
 | `steel` | `steel` | http://192.168.68.62:9223 | 9223/tcp | glasswing | LAN |
 | `portainer` | `portainer` | https://192.168.68.62:9443 | 9443/tcp | glasswing | LAN |
 | `otel-collector` | `otel-collector` | http://192.168.68.62:13133 | 13133/tcp | glasswing | LAN |
-| `serena` | `serena` | http://192.168.68.62:24282 | 24282/tcp | glasswing | LAN |
+
 | `plex` | `plex` | http://192.168.68.62:32400 | 32400/tcp | host | LAN |
 | `glances` | `glances` | http://192.168.68.62:61208 | 61208/tcp | glasswing | LAN |
 

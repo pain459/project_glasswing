@@ -78,31 +78,28 @@ AI Agent → Steel MCP → Cloud Chrome
 
 ---
 
-## Serena MCP
+## Codeintel MCP
 
-> **Code intelligence — symbol search, references, refactoring**
+> **Code intelligence — tree-sitter symbol index + Zoekt content search**
 
-- **URL:** [http://192.168.68.62:24282](http://192.168.68.62:24282)
-- **Port:** `:24282`
-- **Container:** `glasswing-serena`
-- **Stack:** `stacks/serena/`
+- **URL:** [http://192.168.68.62:8081](http://192.168.68.62:8081)
+- **Port:** `:8081`
+- **Container:** `codeintel-mcp-1` (2 replicas behind `codeintel-lb`)
+- **Stack:** external repo `codeintel-mcp` (single-host Docker Compose)
 
 ### How it works
 
-Language server protocol (LSP) backed code intelligence. Provides:
-- Symbol search across codebases
-- Reference finding
-- Safe renaming and deletion
-- File structure overview
-- Project memory persistence
+Pre-indexed code intelligence. Tree-sitter parses definitions per language into
+Postgres (`symbols`); Zoekt trigram shards hold occurrences/content search. Agents
+query via MCP tools. Incremental re-indexing via git refs; auto-sync pulls upstream.
 
-### Key capabilities
+### Key capabilities (MCP tools)
 
-- `find_symbol` — Locate functions, classes, methods
-- `find_referencing_symbols` — Find all usages
-- `get_symbols_overview` — File structure tree
-- `rename_symbol` — Cross-file renaming
-- `search_for_pattern` — Regex in code
+- `find_symbol` — Locate definitions by name (Postgres, pg_trgm)
+- `find_references` — Find occurrences (Zoekt)
+- `get_definition` — Resolve a symbol's definition
+- `search_code` — Content search across all file types (Zoekt)
+- `list_repos` / `job_status` — Registry + indexing state
 
 ---
 
