@@ -11,7 +11,7 @@
 #   2. Runs the worker with secrets injected from Infisical (/dreaming).
 #   3. The worker uses whichever model is actively loaded on the GPU; if
 #      nothing is loaded it loads DREAM_LOAD_MODEL (default
-#      qwen4-35b-a3b-gsq). It consolidates via LiteLLM (fallback: direct
+#      qwen4-35b-a3b-gsq). It consolidates via agentgateway (fallback: direct
 #      NInfer) and writes digests. If no NInfer container is running, it
 #      skips — it never starts containers.
 #
@@ -44,10 +44,10 @@ steps:
           --memory 256m \
           --pids-limit 32 \
           -e OPEN_NOTEBOOK_PASSWORD \
-          -e LITELLM_MASTER_KEY \
+          -e GATEWAY_MASTER_KEY \
           -e NINFER_API_KEY \
           -e TZ="$GLASSWING_TZ" \
           -e OPEN_NOTEBOOK_URL="http://open_notebook:5055" \
-          -e LITELLM_URL="http://glasswing-litellm:4000" \
+           -e GATEWAY_URL="http://192.168.68.62:30105" \
           glasswing/dreaming:latest'
     timeout_sec: 5400   # 90 min max: model load + synthesis + writeback

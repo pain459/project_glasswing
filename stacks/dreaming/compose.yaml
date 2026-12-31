@@ -28,9 +28,9 @@ services:
       OPEN_NOTEBOOK_URL: ${OPEN_NOTEBOOK_URL:-http://open_notebook:5055}
       OPEN_NOTEBOOK_PASSWORD: ${OPEN_NOTEBOOK_PASSWORD:?Required from Infisical}
 
-      # LiteLLM (preferred inference path, cost ledger)
-      LITELLM_URL: ${LITELLM_URL:-http://glasswing-litellm:4000}
-      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-}
+      # agentgateway (preferred inference path, OpenAI-compatible)
+      GATEWAY_URL: ${GATEWAY_URL:-http://192.168.68.62:30105}
+      GATEWAY_MASTER_KEY: ${GATEWAY_MASTER_KEY:-}
 
       # NInfer (residency probe + direct inference fallback)
       NINFER_API_KEY: ${NINFER_API_KEY:-}

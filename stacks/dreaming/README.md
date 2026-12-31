@@ -28,8 +28,8 @@ Design references: `Ref - project_glasswing - Agent Dreaming Research` and
   loaded, it loads `DREAM_LOAD_MODEL` (default `qwen4-35b-a3b-gsq` —
   Qwen4 35B MoE GSQ-RCO IQ3_S) via NInfer's resume/load endpoint and waits
   for residency to confirm. `DREAM_MODEL=<id>` always forces a model.
-- **Inference path:** LiteLLM (cost ledger) under the model name, falling
-  back to direct NInfer when no LiteLLM route exists.
+- **Inference path:** agentgateway (OpenAI-compatible, :30105/v1) under the model name, falling
+  back to direct NInfer when the gateway route is down.
 - **Container discipline:** the dreamer never starts/stops containers — it
   only uses an already-running NInfer container. If none is running, the
   cycle skips with a log line. If a model load cannot be confirmed, the
@@ -62,8 +62,8 @@ make dream DREAM_EXCLUDE=esp32_worldclock
 |---|---|---|
 | `OPEN_NOTEBOOK_URL` | `http://open_notebook:5055` | ledger REST API |
 | `OPEN_NOTEBOOK_PASSWORD` | — (required) | Bearer token |
-| `LITELLM_URL` | `http://glasswing-litellm:4000` | preferred inference path |
-| `LITELLM_MASTER_KEY` | — | LiteLLM auth |
+| `GATEWAY_URL` | `http://mcp-gateway:3000` | preferred inference path (agentgateway) |
+| `GATEWAY_MASTER_KEY` | — | gateway auth (optional; agentgateway accepts any bearer) |
 | `NINFER_API_KEY` | — | residency probe + direct fallback |
 | `NINFER_CANDIDATES` | four container URLs (the 4 surviving NInfer profiles) | resident-container probe list |
 | `DREAM_MODEL` | auto | force a model id (overrides loaded-model detection) |
@@ -90,7 +90,7 @@ make dream DREAM_EXCLUDE=esp32_worldclock
 ## Secrets
 
 `secrets.list` reuses `OPEN_NOTEBOOK_PASSWORD` (/open-notebook),
-`NINFER_API_KEY` (/ninfer), `LITELLM_MASTER_KEY` (/litellm). They must exist
+`NINFER_API_KEY` (/ninfer), `GATEWAY_MASTER_KEY` (reused from /litellm). They must exist
 under the `/dreaming` Infisical path:
 
 ```bash

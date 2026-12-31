@@ -9,7 +9,7 @@ Commands:
   /brief    — Alias for /status
   /containers — Container status and resource usage
   /errors   — Recent error-level logs from OpenObserve
-  /spend    — LLM spend summary from LiteLLM
+  /spend    — LLM spend summary from the gateway
   /uptime   — Service uptime and recent restarts
   /help     — Show available commands
 
@@ -28,7 +28,7 @@ Environment (same as brief.py):
   NINFER_API_KEY       NInfer API key (required)
   KUMA_URL, KUMA_API_TOKEN, BESZEL_URL, BESZEL_API_KEY,
   OPENOBSERVE_URL, OPENOBSERVE_EMAIL, OPENOBSERVE_PASSWORD,
-  LITELLM_URL, LITELLM_MASTER_KEY
+  GATEWAY_URL, GATEWAY_MASTER_KEY
   TZ                   Timezone (optional)
 """
 
@@ -51,7 +51,7 @@ from brief import (
     gather_host_metrics,
     gather_uptime_kuma,
     gather_openobserve_errors,
-    gather_litellm_spend,
+    gather_gateway_spend,
     paperless_ingest,
     paperless_list_tags,
     paperless_download_from_telegram,
@@ -278,7 +278,7 @@ def handle_brief(chat_id: str) -> None:
         docker_data = snapshot.get("docker", {})
         host_metrics = snapshot.get("host_metrics", {})
         kuma_data = snapshot.get("uptime_kuma", {})
-        litellm_data = snapshot.get("litellm_spend", {})
+        gateway_data = snapshot.get("gateway_spend", {})
         
         lines = [section_header("📋", "Quick Summary"), SEPARATOR, ""]
         
@@ -315,9 +315,9 @@ def handle_brief(chat_id: str) -> None:
             lines.append("")
         
         # LLM spend
-        if litellm_data.get("available"):
-            spend = litellm_data.get("total_spend_usd", 0)
-            requests = litellm_data.get("total_requests", 0)
+        if gateway_data.get("available"):
+            spend = gateway_data.get("total_spend_usd", 0)
+            requests = gateway_data.get("total_requests", 0)
             lines.append("*💰 LLM Spend*")
             lines.append(f"   {format_currency(spend)} ({format_number(requests)} requests)")
             lines.append("")
@@ -425,18 +425,18 @@ def handle_errors(chat_id: str) -> None:
 
 
 def handle_spend(chat_id: str) -> None:
-    """Show LLM spend summary from LiteLLM."""
+    """Show LLM spend summary from the gateway."""
     send_message(chat_id, "💰 Fetching LLM spend…")
 
     try:
-        litellm_data = gather_litellm_spend()
-        if not litellm_data.get("available"):
-            send_message(chat_id, "⚠️ LiteLLM data unavailable")
+        gateway_data = gather_gateway_spend()
+        if not gateway_data.get("available"):
+            send_message(chat_id, "⚠️ Gateway spend data unavailable")
             return
 
-        total_spend = litellm_data.get("total_spend_usd", 0)
-        total_requests = litellm_data.get("total_requests", 0)
-        cache_hit_rate = litellm_data.get("cache_hit_pct", 0)
+        total_spend = gateway_data.get("total_spend_usd", 0)
+        total_requests = gateway_data.get("total_requests", 0)
+        cache_hit_rate = gateway_data.get("cache_hit_pct", 0)
         
         lines = [section_header("💰", "LLM Spend"), SEPARATOR, ""]
         

@@ -5,48 +5,45 @@
 context limits, MCP endpoints, and provider wiring are reviewable and
 restorable.
 
-It is deliberately not a symlink, and it must never contain a real API key.
-Two API keys are stored as placeholders:
-
-```
-REPLACE_WITH_NINFER_API_KEY       # direct NInfer provider
-REPLACE_WITH_LITELLM_MASTER_KEY   # LiteLLM proxy provider
-```
+It is deliberately not a symlink. The config is **key-free**: agentgateway
+accepts any bearer (the gateway injects the real NINFER_API_KEY upstream), so
+the snapshot carries a single placeholder (`REPLACE_WITH_API_KEY`) and no keys
+are ever stored in the repo.
 
 ## Providers
 
-`litellm` is the only provider. Every NInfer model is reached through it:
+`glasswing` is the only provider — agentgateway fronting NInfer
+(`http://192.168.68.62:30105/v1`, OpenAI-compatible):
 
 | Provider | Base URL | Key | Purpose |
 |----------|----------|-----|---------|
-| `litellm` | `http://192.168.68.62:3035/v1` | `LITELLM_MASTER_KEY` | Spend/cost tracking, retry window across model switches |
+| `glasswing` | `http://192.168.68.62:30105/v1` | any bearer (gateway injects the real key) | Canonical LLM path (MCP + LLM in one gateway) |
 
-The default model is `litellm/qwen4-35b-a3b-ud`.
+The default model is `glasswing/qwen4-35b-a3b-gsq-iq3xxs-uncensored`.
 
-The `litellm` provider exposes four models:
+Registered gateway models (`llm.models`):
 
-- `qwen4-35b-a3b-ud` — UD-IQ4_XS, MTP width 2 (~210-225 TPS decode)
-- `qwen4-35b-a3b-gsq` — GSQ-RCO IQ3_S, MTP width 2 (~243-257 TPS warm decode)
 - `qwen4-35b-a3b-gsq-iq3xxs-uncensored` — uncensored GSQ-RCO IQ3_XXS + BF16 n-gram table
-- `muse-glimmer-1.5-30b-iq3xxs` — dense 30B, 1M context (`kv-dtype=int8`)
+- `muse-glimmer-1.5-30b-iq3xxs` — dense 30B, 1M context
 
-A direct `ninfer` provider (formerly port 18080, no tracking) was removed on
-2026-12-05. It bypassed spend tracking and duplicated the litellm route. Do not
-reintroduce it: two paths to the same model means two things to keep in sync,
-and the untracked one silently loses cost data.
+Only the **resident** model is loaded (single RTX 4090); a non-resident name
+returns `model ... not found` at the backend until switched.
+
+History: the `litellm` provider (`:3035`, spend tracking) and the direct
+`ninfer` provider (port 18080/18086, no tracking) are retired — agentgateway
+is the single canonical path (user direction 2026-12-31).
 
 ## Plugins
 
 `plugins/ninfer-autoswitch.ts` is a tracked copy of the global OpenCode plugin
-at `~/.config/opencode/plugins/ninfer-autoswitch.ts`. It maps a selected model
-ID to its NInfer backend container and runs `make ninfer-model MODEL=<id>` so
-exactly one NInfer container holds the GPU.
+at `~/.config/opencode/plugins/ninfer-autoswitch.ts`. It manages VRAM
+exclusivity for the uncensored-art stack: selecting the `uncensored-art` model
+boots the stack; selecting any other model stops it.
 
-The host copy is what actually executes; this one is the reviewable source of
-truth. When you add a model, update `NINFER_MODELS` in BOTH places — a model
-missing from the host copy makes autoswitch a silent no-op, and the symptom is
-LiteLLM's `Invalid model name passed in model=...` even though the backend is
-correctly configured.
+NInfer model residency is NOT plugin-managed. Switching is GitOps-native
+(`make ninfer-switch` in glasswing-k8s), and `switch-model.sh` syncs this
+host config's default model to the resident model afterwards, so OpenCode
+works from any directory.
 
 Install on a new host:
 
@@ -82,36 +79,27 @@ The restore script:
 
 - copies the tracked snapshot to `OPENCODE_TARGET` (default `~/.config/opencode/opencode.json`)
 - backs up an existing config first
-- prompts for the NInfer API key and LiteLLM master key (not echoed, never written to the repo)
-- substitutes the matching placeholders in the copied file
 - writes the result with mode `0600` and verifies it parses as JSON
+- no key prompts: the config is key-free (any bearer works)
 
-Both keys can also be supplied via environment variables:
+Optionally supply a real bearer via environment:
 
 ```bash
-NINFER_API_KEY='...' LITELLM_MASTER_KEY='...' ./scripts/restore-opencode-config.sh
+OPENCODE_API_KEY='...' ./scripts/restore-opencode-config.sh
 ```
-
-## Keys
-
-| Key | Where to find it | Used by |
-|-----|-----------------|---------|
-| `NINFER_API_KEY` | Infisical `/ninfer` (hex, 64 chars) | `ninfer` provider (direct) |
-| `LITELLM_MASTER_KEY` | Infisical `/litellm` (`sk-litellm-glasswing-...`) | `litellm` provider (tracked) |
-
-The LiteLLM proxy itself uses `NINFER_API_KEY` (injected into its container
-environment) to authenticate to NInfer. The `LITELLM_MASTER_KEY` is only used
-by clients talking to the LiteLLM proxy.
 
 ## Switching models
 
-In OpenCode, use `/models` to switch between:
+Switch the resident model GitOps-native (single GPU — one resident model):
 
-- `litellm/qwen4-35b-a3b-ud` — spend tracked in LiteLLM Admin UI
-- `litellm/qwen4-35b-a3b-gsq` — GSQ-RCO IQ3_S
-- `litellm/qwen4-35b-a3b-gsq-iq3xxs-uncensored` — uncensored Qwen4 IQ3_XXS
-- `litellm/muse-glimmer-1.5-30b-iq3xxs` — 1M-context Muse Glimmer 1.5 30B
+```bash
+cd /home/ravik/src_git/glasswing-k8s
+make ninfer-list
+make ninfer-switch MODEL=qwen4-35b-a3b-gsq-iq3xxs-uncensored
+```
 
-Switching a model triggers the autoswitch plugin, which reconciles the NInfer
-containers. Note that OpenCode reuses the previous agent's model selection when
-you switch agents, so the backend may briefly reflect the prior agent's model.
+`switch-model.sh` regenerates the ninfer ConfigMap, commits + pushes, Flux
+reconciles, waits for the rollout, verifies a real completion through the
+gateway — and **syncs this host config's default model** to the resident model,
+so OpenCode picks it up from any directory (running sessions reload live via
+the config watcher). Full guide: glasswing-k8s `docs/ninfer-model-switch.md`.

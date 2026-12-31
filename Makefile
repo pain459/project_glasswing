@@ -411,7 +411,7 @@ situation:
 	    -v /var/run/docker.sock:/var/run/docker.sock:ro \
 	    -e TELEGRAM_BOT_TOKEN \
 	    -e TELEGRAM_CHAT_ID \
-	    -e LITELLM_MASTER_KEY \
+	    -e GATEWAY_MASTER_KEY \
 	    -e KUMA_API_TOKEN \
 	    -e BESZEL_API_KEY \
 	    -e OPENOBSERVE_EMAIL="$$ZO_ROOT_USER_EMAIL" \
@@ -423,7 +423,7 @@ situation:
 	    -e KUMA_URL="http://glasswing-uptime-kuma:3001" \
 	    -e BESZEL_URL="http://glasswing-beszel:8090" \
 	    -e OPENOBSERVE_URL="http://glasswing-openobserve:5080" \
-	    -e LITELLM_URL="http://glasswing-litellm:4000" \
+	    -e GATEWAY_URL="http://192.168.68.62:30105" \
 	    -e PAPERLESS_URL="http://glasswing-paperless:8000" \
 	    -e PAPERLESS_API_TOKEN \
 	    glasswing/situation:latest'; \
@@ -460,11 +460,11 @@ dream:
 	    --memory 256m \
 	    --pids-limit 32 \
 	    -e OPEN_NOTEBOOK_PASSWORD \
-	    -e LITELLM_MASTER_KEY \
+	    -e GATEWAY_MASTER_KEY \
 	    -e NINFER_API_KEY \
 	    -e TZ="$$GLASSWING_TZ" \
 	    -e OPEN_NOTEBOOK_URL="http://open_notebook:5055" \
-	    -e LITELLM_URL="http://glasswing-litellm:4000" \
+	    -e GATEWAY_URL="http://192.168.68.62:30105" \
 	    -e DREAM_MODE="$$DREAM_MODE" \
 	    -e DREAM_NOTEBOOKS="$$DREAM_NOTEBOOKS" \
 	    -e DREAM_EXCLUDE="$$DREAM_EXCLUDE" \

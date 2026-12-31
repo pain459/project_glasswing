@@ -201,28 +201,28 @@ class MCPStackTests(unittest.TestCase):
 
         example = json.loads((REPO / "config" / "opencode" / "opencode.example.json").read_text())
         # The default model changes as models are added and retired; assert the
-        # invariant (a litellm-routed model that the provider actually defines)
+        # invariant (a glasswing-routed model that the provider actually defines)
         # rather than a specific ID, so this test does not break on every switch.
         default_model = example["model"]
         self.assertTrue(
-            default_model.startswith("litellm/"),
-            f"default model must route through litellm for spend tracking, got {default_model}",
+            default_model.startswith("glasswing/"),
+            f"default model must route through the agentgateway provider, got {default_model}",
         )
         self.assertIn(
             default_model.split("/", 1)[1],
-            example["providers"]["litellm"]["models"],
-            f"default model {default_model} is not defined under the litellm provider",
+            example["providers"]["glasswing"]["models"],
+            f"default model {default_model} is not defined under the glasswing provider",
         )
         self.assertEqual(
-            example["providers"]["litellm"]["settings"]["baseURL"],
-            "http://192.168.68.62:3035/v1",
+            example["providers"]["glasswing"]["settings"]["baseURL"],
+            "http://192.168.68.62:30105/v1",
         )
         self.assertEqual(
-            example["providers"]["litellm"]["package"],
+            example["providers"]["glasswing"]["package"],
             "@opencode/ai/providers/openai-compatible",
         )
-        # LiteLLM is the only supported path to a NInfer model. A direct
-        # `ninfer` provider would bypass spend tracking and duplicate the route.
+        # agentgateway is the canonical path to a NInfer model. A direct
+        # `ninfer` provider would bypass the gateway and duplicate the route.
         self.assertNotIn("ninfer", example["providers"])
         self.assertNotIn("ollama", example["providers"])
         mcp_urls = {name: value["url"] for name, value in example["mcp"].items()}

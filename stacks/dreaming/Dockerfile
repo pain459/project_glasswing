@@ -6,7 +6,7 @@ FROM python:3.12-slim
 #
 # One-shot worker: it runs the dream cycle and exits. Dagu (or `make dream`)
 # invokes it on schedule. It never starts or stops containers; it only makes
-# HTTP calls to Open Notebook, LiteLLM, and the resident NInfer container.
+# HTTP calls to Open Notebook, the agentgateway, and the resident NInfer container.
 
 WORKDIR /app
 COPY dream.py /app/dream.py

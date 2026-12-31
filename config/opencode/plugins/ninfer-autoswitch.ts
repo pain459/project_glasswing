@@ -4,110 +4,60 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
 /**
- * ninfer-autoswitch — global OpenCode plugin for Glasswing NInfer.
+ * ninfer-autoswitch — global OpenCode plugin for the Glasswing GPU stack.
  *
- * On model selection (context/compaction/generate/title hooks, scoped to the
- * `litellm` provider), maps the selected model to its NInfer backend service
- * and runs `make ninfer-model MODEL=<id>` in the repo root. The reconcile
- * script probes health, stops the non-target container, starts the target,
- * health-gates on the LAN IP, and verifies exactly one NInfer container is
- * running. The hook awaits completion before OpenCode dispatches the request.
+ * VRAM-exclusivity manager for the uncensored-art stack (Inkling 2 Mini
+ * Uncensored on llama.cpp + Qwen-Image-2.1-Turbo on stable-diffusion.cpp):
+ *   - selecting the uncensored-art model boots the whole stack;
+ *   - selecting any other model (e.g. a glasswing/NInfer model) stops it,
+ *     freeing the RTX 4090 for the resident NInfer workload.
  *
- * Model -> service mapping (see stacks/ninfer/reconcile-model.sh):
- *   qwen4-35b-a3b-ud                    -> glasswing-ninfer-qwen4ud       (:18082)
- *   qwen4-35b-a3b-gsq                   -> glasswing-ninfer-qwen4gsq      (:18084)
- *   qwen4-35b-a3b-gsq-iq3xxs-uncensored -> glasswing-ninfer-qwen4gsq3xxsunc (:18086)
- *   muse-glimmer-1.5-30b-iq3xxs         -> glasswing-ninfer-museglimmer   (:18087)
- *
- * The reconcile script is a no-op when the target is already healthy; only
- * cross-service switches trigger a container handoff.
+ * NInfer model residency is NOT managed here. Switching is GitOps-native
+ * (`make ninfer-switch` in glasswing-k8s), and switch-model.sh syncs the
+ * global opencode config's default model to the resident model afterwards,
+ * so opencode works from any directory. (The litellm-provider reconcile was
+ * removed 2026-12-31: litellm is retired; agentgateway :30105/v1 is the
+ * canonical path, provider `glasswing`.)
  *
  * Repo root resolution: walks up from the session's working directory looking
- * for stacks/ninfer/reconcile-model.sh. If not found (non-Glasswing project),
- * the hook no-ops silently.
+ * for stacks/uncensored-art/reconcile-uncensored-art.sh. Falls back to the
+ * hardcoded Glasswing root if the walk-up finds nothing.
  *
- * Per-model promise lock: rapid model switches serialize on the same target
- * so two concurrent hooks don't race the reconcile script.
+ * Per-target promise lock: rapid switches serialize on the same reconcile so
+ * two concurrent hooks don't race the script.
  */
 
-// NInfer model IDs routed through LiteLLM; the reconcile script maps each to
-// its profile-gated container. Kept as a set for clarity and future use.
-const NINFER_MODELS = new Set([
-  "qwen4-35b-a3b-ud",
-  "qwen4-35b-a3b-gsq",
-  "qwen4-35b-a3b-gsq-iq3xxs-uncensored",
-  "muse-glimmer-1.5-30b-iq3xxs",
-]);
-
-// The uncensored_art stack: a vision-capable uncensored orchestrator
-// (Inkling 2 Mini Uncensored on llama.cpp) plus a local image engine
-// (Qwen-Image-2.1-Turbo on stable-diffusion.cpp). It is NOT a NInfer model and
-// is not routed through LiteLLM; it is reached directly on its own port.
-// Selecting this model boots the whole stack; selecting any other model stops
-// it (the RTX 4090 fits one resident workload).
 const UNCENSORED_ART_PROVIDER = "uncensored-art";
 const UNCENSORED_ART_MODEL = "inkling-2-mini-uncensored";
 const UNCENSORED_ART_RECONCILE = "stacks/uncensored-art/reconcile-uncensored-art.sh";
 
-// Per-model lock: one in-flight reconcile per model ID.
-const locks = new Map<string, Promise<void>>();
-
-// Hardcoded Glasswing repo root — used as fallback when the walk-up doesn't
-// find the reconcile script (i.e. when running from a non-Glasswing repo).
+// Hardcoded Glasswing repo root — fallback when the walk-up doesn't find the
+// reconcile script (i.e. when running from a non-Glasswing repo).
 const GLASSWING_ROOT = "/home/ravik/src_git/project_glasswing";
+
+// Per-target lock: one in-flight reconcile per target.
+const locks = new Map<string, Promise<void>>();
 
 /**
  * Walk up from `startDir` looking for a directory that contains
- * `stacks/ninfer/reconcile-model.sh`. Returns the repo root or null.
- * Falls back to GLASSWING_ROOT if the walk-up doesn't find it.
+ * `stacks/uncensored-art/reconcile-uncensored-art.sh`. Returns the repo root
+ * or null. Falls back to GLASSWING_ROOT if it exists.
  */
 function findRepoRoot(startDir: string): string | null {
   let dir = resolve(startDir);
   // Walk up to 8 levels (covers ~/src_git/project_glasswing and similar).
   for (let i = 0; i < 8; i++) {
-    const candidate = resolve(dir, "stacks/ninfer/reconcile-model.sh");
+    const candidate = resolve(dir, UNCENSORED_ART_RECONCILE);
     if (existsSync(candidate)) return dir;
     const parent = resolve(dir, "..");
     if (parent === dir) break; // reached filesystem root
     dir = parent;
   }
   // Fallback: use the hardcoded Glasswing root if it exists.
-  if (existsSync(resolve(GLASSWING_ROOT, "stacks/ninfer/reconcile-model.sh"))) {
+  if (existsSync(resolve(GLASSWING_ROOT, UNCENSORED_ART_RECONCILE))) {
     return GLASSWING_ROOT;
   }
   return null;
-}
-
-/**
- * Run `make ninfer-model MODEL=<modelId>` in the repo root.
- * Resolves when the reconcile script exits 0; rejects on non-zero exit.
- */
-function runReconcile(repoRoot: string, modelId: string): Promise<void> {
-  return new Promise((resolveP, rejectP) => {
-    execFile(
-      "make",
-      ["--no-print-directory", "ninfer-model", `MODEL=${modelId}`],
-      {
-        cwd: repoRoot,
-        timeout: 240_000, // qwen4 cold start ~100s; 240s headroom
-        maxBuffer: 4 * 1024 * 1024,
-        env: { ...process.env },
-      },
-      (error, stdout, stderr) => {
-        if (error) {
-          const detail = (stderr || stdout || error.message).trim();
-          rejectP(new Error(`ninfer-model failed: ${detail}`));
-          return;
-        }
-        // Log the reconcile output for visibility.
-        const lines = (stdout || "").trim().split("\n").filter(Boolean);
-        for (const line of lines) {
-          console.log(`[ninfer-autoswitch] ${line}`);
-        }
-        resolveP();
-      },
-    );
-  });
 }
 
 /**
@@ -176,32 +126,6 @@ async function stopUncensoredArt(repoRoot: string): Promise<void> {
   }
 }
 
-/**
- * Ensure the NInfer backend for `modelId` is up and healthy.
- * Idempotent: if the target is already healthy, the reconcile script no-ops.
- * Serialized per model ID via the lock map.
- */
-async function ensureBackend(
-  repoRoot: string | null,
-  modelId: string,
-): Promise<void> {
-  if (!repoRoot) return; // non-Glasswing project; no-op
-  if (!NINFER_MODELS.has(modelId)) return; // not an NInfer model; no-op
-
-  // If a reconcile for this model is already in flight, await it.
-  const existing = locks.get(modelId);
-  if (existing) {
-    await existing;
-    return;
-  }
-
-  const promise = runReconcile(repoRoot, modelId).finally(() => {
-    locks.delete(modelId);
-  });
-  locks.set(modelId, promise);
-  await promise;
-}
-
 export default Plugin.define({
   id: "ninfer-autoswitch",
   setup(ctx) {
@@ -211,11 +135,11 @@ export default Plugin.define({
       return;
     }
 
-    // LiteLLM is the only provider that reaches a NInfer model. The direct
-    // `ninfer` provider was removed from the OpenCode config, so hooking it
-    // would register handlers that never fire. The `uncensored-art` provider
-    // reaches the orchestrator directly (no LiteLLM), so it is hooked too.
-    const HOOK_PROVIDERS = ["litellm", UNCENSORED_ART_PROVIDER] as const;
+    // Hook the uncensored-art provider (boot the stack on selection) and the
+    // glasswing provider (stop the art stack on selection, freeing VRAM for
+    // the resident NInfer model). NInfer residency itself is managed by
+    // `make ninfer-switch` (GitOps), not here.
+    const HOOK_PROVIDERS = ["glasswing", UNCENSORED_ART_PROVIDER] as const;
 
     const makeHook =
       (kind: string) =>
@@ -223,8 +147,7 @@ export default Plugin.define({
         const modelId = event.model.id;
         const providerID = event.model.providerID;
 
-        // uncensored_art provider: boot the stack on selection, and stop it
-        // whenever any other model is selected (VRAM exclusivity).
+        // uncensored_art provider: boot the stack on selection.
         if (providerID === UNCENSORED_ART_PROVIDER) {
           try {
             await ensureUncensoredArtUp(repoRoot);
@@ -237,27 +160,12 @@ export default Plugin.define({
           return;
         }
 
-        // Any non-uncensored-art model: if the stack is up, stop it to free VRAM.
+        // Any other model (glasswing/NInfer): stop the art stack to free VRAM.
         // Best-effort; a stop failure does not block the request.
-        if (providerID !== UNCENSORED_ART_PROVIDER) {
-          await stopUncensoredArt(repoRoot);
-        }
-
-        if (!NINFER_MODELS.has(modelId)) return;
-        try {
-          await ensureBackend(repoRoot, modelId);
-        } catch (err) {
-          // Log but do not block the request: LiteLLM's retry window
-          // (num_retries=16 x retry_after=8s ~ 128s) spans the start window,
-          // so a failed reconcile still lets the request retry through.
-          console.error(
-            `[ninfer-autoswitch] reconcile failed for ${modelId} (${kind}):`,
-            err instanceof Error ? err.message : err,
-          );
-        }
+        await stopUncensoredArt(repoRoot);
       };
 
-    // Register all four model-call hooks scoped to the litellm provider.
+    // Register the model-call hooks scoped to the hooked providers.
     for (const providerID of HOOK_PROVIDERS) {
       const hookOpts = { providerID } as const;
       void ctx.session.hook("context", makeHook("context"), hookOpts);

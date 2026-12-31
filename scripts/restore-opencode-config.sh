@@ -2,14 +2,13 @@
 # Restore the tracked OpenCode config onto a host, with guidance.
 #
 # This script COPIES the sanitized repository config into place. It never
-# creates a symlink. Any existing config is backed up first. API keys
-# (NINFER_API_KEY, LITELLM_MASTER_KEY) are prompted for without echo and
-# are written only to the host config (0600); they are never stored in the
-# repository.
+# creates a symlink. Any existing config is backed up first. The config is
+# key-free (agentgateway accepts any bearer), so no keys are prompted for;
+# the installed file gets mode 0600.
 #
 # Usage:
 #   ./scripts/restore-opencode-config.sh
-#   NINFER_API_KEY='...' LITELLM_MASTER_KEY='...' FORCE=1 ./scripts/restore-opencode-config.sh
+#   FORCE=1 ./scripts/restore-opencode-config.sh
 #   OPENCODE_TARGET=/path/to/opencode.json ./scripts/restore-opencode-config.sh
 set -euo pipefail
 
@@ -27,7 +26,7 @@ say "This will:"
 say "  1. Copy $TRACKED"
 say "     to   $TARGET"
 say "  2. Back up any existing file first"
-say "  3. Ask for the NInfer API key and LiteLLM master key (not echoed, never in the repo)"
+say "  3. No keys needed (agentgateway accepts any bearer; the gateway injects the real key)"
 say "  4. Set mode 0600 and validate the JSON"
 say ""
 
@@ -47,28 +46,7 @@ if [[ -e "$TARGET" ]]; then
   say "[restore] existing config backed up to: $backup"
 fi
 
-KEY_SOURCE=""
-if [[ -n "${NINFER_API_KEY:-}" ]]; then
-  KEY_SOURCE="environment"
-else
-  read -r -s -p "NInfer API key (Enter to keep the placeholder): " NINFER_API_KEY
-  echo
-  KEY_SOURCE="prompt"
-fi
-
-LITELLM_KEY_SOURCE=""
-if [[ -n "${LITELLM_MASTER_KEY:-}" ]]; then
-  LITELLM_KEY_SOURCE="environment"
-else
-  read -r -s -p "LiteLLM master key (Enter to keep the placeholder): " LITELLM_MASTER_KEY
-  echo
-  LITELLM_KEY_SOURCE="prompt"
-fi
-
-export NINFER_API_KEY="${NINFER_API_KEY:-}"
-export LITELLM_MASTER_KEY="${LITELLM_MASTER_KEY:-}"
-
-python3 - "$TRACKED" "$TARGET" "$KEY_SOURCE" <<'PY'
+python3 - "$TRACKED" "$TARGET" <<'PY'
 import json
 import os
 import sys
@@ -77,12 +55,12 @@ from pathlib import Path
 
 tracked = Path(sys.argv[1])
 target = Path(sys.argv[2])
-key_source = sys.argv[3]
 
-# Map each placeholder to its env-var key.
+# Map each placeholder to its env-var key. The tracked snapshot is key-free
+# (agentgateway accepts any bearer), so the placeholder passes through as-is
+# unless OPENCODE_API_KEY is supplied.
 KEY_MAP = {
-    "REPLACE_WITH_NINFER_API_KEY": os.environ.get("NINFER_API_KEY", ""),
-    "REPLACE_WITH_LITELLM_MASTER_KEY": os.environ.get("LITELLM_MASTER_KEY", ""),
+    "REPLACE_WITH_API_KEY": os.environ.get("OPENCODE_API_KEY", ""),
 }
 
 with tracked.open(encoding="utf-8") as fh:
@@ -125,26 +103,25 @@ with target.open(encoding="utf-8") as fh:
     json.load(fh)
 
 if replaced:
-    print(f"[restore] installed {target} (keys supplied via {key_source}, {replaced} placeholder(s) replaced)")
+    print(f"[restore] installed {target} ({replaced} placeholder(s) replaced)")
 elif any(KEY_MAP.values()):
-    print(f"[restore] installed {target} (keys supplied via {key_source}; no placeholder found)")
+    print(f"[restore] installed {target} (key supplied via env; no placeholder found)")
 else:
-    print(f"[restore] installed {target} with PLACEHOLDER - replace keys before use")
+    print(f"[restore] installed {target} (key-free config; placeholder passes through - any bearer works)")
 print("[restore] mode 0600, JSON valid, no symlink created.")
 PY
 
 say ""
 say "=== Next steps in the new environment ==="
-say "  1. Start the inference stacks:"
-say "       make up STACK=ninfer"
-say "       make up STACK=tei"
-say "       make up STACK=litellm"
-say "  2. Confirm the backend:  make gpu-status"
-say "  3. Restart OpenCode (or run /reload in the TUI). The host config points"
-say "     at the LiteLLM provider, the only supported path to a NInfer model."
-say "     Model switching is handled by the autoswitch plugin, which reconciles"
-say "     the NInfer containers so exactly one holds the GPU."
-say "  4. Verify with:  make ai-preflight"
+say "  1. The LLM path is the k8s stack: agentgateway (:30105/v1) fronting the"
+say "     ninfer Deployment (glasswing namespace). Confirm in glasswing-k8s:"
+say "       make ninfer-status"
+say "  2. Restart OpenCode (or run /reload in the TUI). The host config points"
+say "     at the agentgateway provider (glasswing), the canonical path."
+say "     Model switching is GitOps-native: make ninfer-switch MODEL=<id> in"
+say "     glasswing-k8s; switch-model.sh syncs this config's default model to"
+say "     the resident model afterwards."
+say "  3. Verify with:  make ai-preflight"
 say ""
 say "Related tracked files (no symlinks):"
 say "  config/opencode/opencode.example.json   sanitized host config snapshot"

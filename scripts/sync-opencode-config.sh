@@ -41,11 +41,9 @@ dest = Path(sys.argv[2])
 dry_run = sys.argv[3] == "1"
 
 # Per-provider placeholders so the restore script can substitute the right key.
-# `ninfer` is kept for snapshots that predate its removal; new configs only
-# define `litellm`.
-PLACEHOLDERS = {
-    "litellm": "REPLACE_WITH_LITELLM_MASTER_KEY",
-}
+# The config is key-free (agentgateway accepts any bearer), so no per-provider
+# mapping is needed; DEFAULT_PLACEHOLDER covers every provider's apiKey.
+PLACEHOLDERS = {}
 DEFAULT_PLACEHOLDER = "REPLACE_WITH_API_KEY"
 SECRET_KEY = re.compile(
     r"^(api[_-]?key|authorization|password|secret|token|access[_-]?token|"

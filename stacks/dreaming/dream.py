@@ -9,7 +9,7 @@ dedicated `dreaming` control notebook.
 
 Model selection: uses whichever model is actively loaded on the GPU. If
 nothing is loaded, it loads DREAM_LOAD_MODEL (default qwen4-35b-a3b-gsq)
-for the cycle. Inference goes through LiteLLM (cost ledger), falling back
+for the cycle. Inference goes through Gateway (cost ledger), falling back
 to direct NInfer. The dreamer never starts or stops containers — it only
 uses an already-running NInfer container.
 
@@ -212,7 +212,7 @@ class NInferProbe:
     """Resident-container detection and model loading over the NInfer control plane.
 
     Health/models/residency/load queries only for the control plane; inference
-    itself goes through LiteLLM or, as fallback, direct /v1/chat/completions.
+    itself goes through Gateway or, as fallback, direct /v1/chat/completions.
     """
 
     def __init__(self, candidates, api_key, timeout=5):
@@ -263,7 +263,7 @@ class NInferProbe:
         Tries resume first (suspended -> resident), then the /models/load
         endpoint, polling residency in between. Returns True when residency
         confirms loaded. Even on False, inference may still auto-resume the
-        model (auto_resume=true) behind LiteLLM's retry window.
+        model (auto_resume=true) behind Gateway's retry window.
         """
         q = urllib.parse.quote(model_id, safe="")
         for attempt in ("resume", "load"):
@@ -294,7 +294,7 @@ class NInferProbe:
             raise RuntimeError(f"NInfer chat -> unexpected shape: {str(data)[:200]}")
 
 
-class LiteLLMClient:
+class GatewayClient:
     def __init__(self, base_url, master_key, timeout=360):
         self.base = base_url.rstrip("/")
         self.timeout = timeout
@@ -306,11 +306,11 @@ class LiteLLMClient:
             {"model": model_id, "messages": messages, "max_tokens": max_tokens},
             headers=self.headers, timeout=self.timeout)
         if status != 200 or not isinstance(data, dict):
-            raise RuntimeError(f"LiteLLM chat -> HTTP {status} {err}")
+            raise RuntimeError(f"Gateway chat -> HTTP {status} {err}")
         try:
             return data["choices"][0]["message"]["content"]
         except (KeyError, IndexError):
-            raise RuntimeError(f"LiteLLM chat -> unexpected shape: {str(data)[:200]}")
+            raise RuntimeError(f"Gateway chat -> unexpected shape: {str(data)[:200]}")
 
 
 # ------------------------------------------------------------- dream logic
@@ -427,14 +427,14 @@ def extract_json(text):
     return {"digest_markdown": text, "summary": "(unparsed LLM output)"}
 
 
-def synthesize(litellm, ninfer, base_url, model_id, messages):
-    """Try LiteLLM first (cost ledger), fall back to direct NInfer."""
+def synthesize(gateway, ninfer, base_url, model_id, messages):
+    """Try Gateway first (cost ledger), fall back to direct NInfer."""
     errors = []
-    if litellm is not None:
+    if gateway is not None:
         try:
-            return litellm.chat(model_id, messages), "litellm", []
+            return gateway.chat(model_id, messages), "gateway", []
         except RuntimeError as e:
-            errors.append(f"litellm: {e}")
+            errors.append(f"gateway: {e}")
     if ninfer is not None and base_url:
         try:
             return ninfer.chat(base_url, model_id, messages), "ninfer-direct", errors
@@ -512,7 +512,7 @@ def upsert_note(nb_api, notebook_id, title, build_content, existing_content=None
 
 
 
-def process_notebook(nb_api, nb, cfg, ninfer, litellm, base_url, model_id,
+def process_notebook(nb_api, nb, cfg, ninfer, gateway, base_url, model_id,
                      deadline, calls_left, writes):
     """Consolidate one notebook region. Returns a result dict."""
     result = {"notebook": nb.get("name"), "id": nb.get("id"),
@@ -576,7 +576,7 @@ def process_notebook(nb_api, nb, cfg, ninfer, litellm, base_url, model_id,
     ]
     try:
         text, path_used, path_errors = synthesize(
-            litellm, ninfer, base_url, model_id, messages)
+            gateway, ninfer, base_url, model_id, messages)
         calls_left[0] -= 1
         result["errors"].extend(path_errors)
     except RuntimeError as e:
@@ -742,8 +742,8 @@ def main():
 
     cfg.nb_url = env("OPEN_NOTEBOOK_URL", "http://open_notebook:5055")
     cfg.nb_password = env("OPEN_NOTEBOOK_PASSWORD")
-    cfg.litellm_url = env("LITELLM_URL", "http://glasswing-litellm:4000")
-    cfg.litellm_key = env("LITELLM_MASTER_KEY")
+    cfg.gateway_url = env("GATEWAY_URL", "http://mcp-gateway:3000")
+    cfg.gateway_key = env("GATEWAY_MASTER_KEY")
     cfg.ninfer_key = env("NINFER_API_KEY")
     cfg.ninfer_candidates = [u.strip() for u in env(
         "NINFER_CANDIDATES",
@@ -833,7 +833,7 @@ def main():
                 log(f"WARNING: load of '{model_id}' not confirmed — the first "
                     f"inference may cold-start (auto_resume)")
 
-    litellm = LiteLLMClient(cfg.litellm_url, cfg.litellm_key)
+    gateway = GatewayClient(cfg.gateway_url, cfg.gateway_key)
 
     # 4. Per-notebook consolidation.
     calls_left = [cfg.max_calls]
@@ -842,7 +842,7 @@ def main():
         if time.time() > deadline:
             log("deadline reached — stopping cycle")
             break
-        results.append(process_notebook(nb_api, nb, cfg, ninfer, litellm,
+        results.append(process_notebook(nb_api, nb, cfg, ninfer, gateway,
                                         base_url, model_id, deadline,
                                         calls_left, cfg.writes))
 

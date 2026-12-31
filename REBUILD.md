@@ -73,9 +73,9 @@ Restore the tracked config with:
 ```
 
 It copies the sanitized `config/opencode/opencode.example.json` into
-`/home/ravik/.config/opencode/opencode.json`, backs up any existing file, asks
-for the LiteLLM master key without echoing it, sets mode `0600`, and validates
-the JSON. No symlinks are used; the key is never stored in the repo.
+`/home/ravik/.config/opencode/opencode.json`, backs up any existing file, sets
+mode `0600`, and validates the JSON. No symlinks are used. The config is
+key-free (agentgateway accepts any bearer), so no secrets are stored anywhere.
 
 The MCP URLs in the tracked config are intentionally loopback-only. They work
 only from Pathfinder. See [config/opencode/README.md](config/opencode/README.md)

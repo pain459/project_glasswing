@@ -23,8 +23,8 @@ Environment (injected by Infisical via with-infisical.sh):
   OPENOBSERVE_URL      e.g. http://glasswing-openobserve:5080 (optional)
   OPENOBSERVE_EMAIL    OpenObserve root user (optional)
   OPENOBSERVE_PASSWORD OpenObserve root password (optional)
-  LITELLM_URL          e.g. http://glasswing-litellm:4000 (optional)
-  LITELLM_MASTER_KEY   LiteLLM master key (optional)
+  GATEWAY_URL          e.g. http://192.168.68.62:30105 (optional)
+  GATEWAY_MASTER_KEY   Gateway master key (optional)
   TZ                   Timezone (optional)
 """
 
@@ -54,8 +54,8 @@ BESZEL_API_KEY = os.environ.get("BESZEL_API_KEY", "")
 OPENOBSERVE_URL = os.environ.get("OPENOBSERVE_URL", "http://glasswing-openobserve:5080").rstrip("/")
 OPENOBSERVE_EMAIL = os.environ.get("OPENOBSERVE_EMAIL", "")
 OPENOBSERVE_PASSWORD = os.environ.get("OPENOBSERVE_PASSWORD", "")
-LITELLM_URL = os.environ.get("LITELLM_URL", "http://glasswing-litellm:4000").rstrip("/")
-LITELLM_MASTER_KEY = os.environ.get("LITELLM_MASTER_KEY", "")
+GATEWAY_URL = os.environ.get("GATEWAY_URL", "http://192.168.68.62:30105").rstrip("/")
+GATEWAY_MASTER_KEY = os.environ.get("GATEWAY_MASTER_KEY", "")
 PAPERLESS_URL = os.environ.get("PAPERLESS_URL", "http://glasswing-paperless:8000").rstrip("/")
 PAPERLESS_API_TOKEN = os.environ.get("PAPERLESS_API_TOKEN", "")
 
@@ -228,15 +228,15 @@ def gather_openobserve_errors() -> dict:
     }
 
 
-def gather_litellm_spend() -> dict:
-    """Get recent LLM spend and cache-hit rate from LiteLLM."""
-    if not LITELLM_MASTER_KEY:
-        return {"available": False, "note": "LiteLLM master key not configured"}
+def gather_gateway_spend() -> dict:
+    """Get recent LLM spend and cache-hit rate from the gateway (LiteLLM-era /spend/logs API; agentgateway has no spend endpoint — returns unavailable)."""
+    if not GATEWAY_MASTER_KEY:
+        return {"available": False, "note": "Gateway master key not configured"}
 
-    headers = {"Authorization": f"Bearer {LITELLM_MASTER_KEY}"}
-    data = http_get(f"{LITELLM_URL}/spend/logs", headers=headers)
+    headers = {"Authorization": f"Bearer {GATEWAY_MASTER_KEY}"}
+    data = http_get(f"{GATEWAY_URL}/spend/logs", headers=headers)
     if data is None:
-        return {"available": False, "note": "LiteLLM spend/logs unreachable"}
+        return {"available": False, "note": "Gateway spend/logs unreachable"}
 
     # /spend/logs returns a list of spend entries
     if isinstance(data, dict) and "data" in data:
@@ -244,7 +244,7 @@ def gather_litellm_spend() -> dict:
     elif isinstance(data, list):
         logs = data
     else:
-        return {"available": False, "note": "Unexpected LiteLLM response"}
+        return {"available": False, "note": "Unexpected Gateway response"}
 
     if not logs:
         return {"available": True, "note": "No spend logs yet", "total_spend": 0}
@@ -398,7 +398,7 @@ def gather_snapshot() -> dict:
         "uptime_kuma": gather_uptime_kuma(),
         "beszel": gather_beszel(),
         "openobserve_errors": gather_openobserve_errors(),
-        "litellm_spend": gather_litellm_spend(),
+        "gateway_spend": gather_gateway_spend(),
         "docker": gather_docker(),
         "host_metrics": gather_host_metrics(),
     }
