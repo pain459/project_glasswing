@@ -10,9 +10,9 @@
 #   - the NInfer container is running
 #   - NInfer can see the host GPU
 #   - the model is loaded and serving (auth required)
-#   - the LiteLLM gateway container is running
+#   - the agentgateway (:30105) advertises the resident model
 #   - the OpenCode limits, temperature, reasoning and compaction agree with it
-#   - host OpenCode can reach LiteLLM
+#   - host OpenCode can reach the agentgateway
 #   - the effective host OpenCode configuration selects the expected model
 #   - a real standalone host OpenCode prompt completes with the default model
 #   - a small coding prompt returns a complete answer with thinking disabled
@@ -44,12 +44,10 @@ NINFER_URL="${NINFER_URL:-http://192.168.68.62:18086}"
 NINFER_MODEL="${NINFER_MODEL:-qwen4-35b-a3b-gsq-iq3xxs-uncensored}"
 NINFER_API_KEY="${NINFER_API_KEY:-}"
 
-# LiteLLM is the only path OpenCode uses; NInfer is the backend behind it.
-LITELLM_CONTAINER="${LITELLM_CONTAINER:-glasswing-litellm}"
-LITELLM_URL="${LITELLM_URL:-http://192.168.68.62:3035}"
-LITELLM_MODEL="${LITELLM_MODEL:-qwen4-35b-a3b-gsq-iq3xxs-uncensored}"
-LITELLM_FAILBACK_MODEL="${LITELLM_FAILBACK_MODEL:-qwen4-35b-a3b-gsq-iq3xxs-uncensored}"
-LITELLM_MASTER_KEY="${LITELLM_MASTER_KEY:-}"
+# agentgateway is the only path OpenCode uses; NInfer is the backend behind it.
+# The gateway accepts any Bearer (it injects the real NINFER_API_KEY upstream).
+GATEWAY_URL="${GATEWAY_URL:-http://192.168.68.62:30105}"
+GATEWAY_MODEL="${GATEWAY_MODEL:-qwen4-35b-a3b-gsq-iq3xxs-uncensored}"
 
 # OpenCode (host-installed)
 OPENCODE_BIN="${OPENCODE_BIN:-opencode}"
@@ -145,29 +143,25 @@ nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader,nounits 2>
   awk -F', ' '{printf "  GPU: %s / %s MiB used\n", $1, $2}' || true
 
 # ---------------------------------------------------------------------------
-# 7. LiteLLM gateway (if in scope)
+# 7. agentgateway (if in scope)
 # ---------------------------------------------------------------------------
 if [ "$WITH_OPENCODE" = "1" ]; then
-  log "Checking LiteLLM gateway..."
-  if ! docker inspect "$LITELLM_CONTAINER" >/dev/null 2>&1; then
-    fail "$LITELLM_CONTAINER is not running (make up STACK=litellm)"
-  fi
-  pass "LiteLLM container is running: $LITELLM_CONTAINER"
-
-  if curl -sf "${LITELLM_URL}/health/liveliness" >/dev/null 2>&1; then
-    pass "LiteLLM /health/liveliness responds"
-  else
-    fail "LiteLLM /health/liveliness not responding"
-  fi
-
-  # Check that the model is registered
-  LITELLM_MODELS=$(curl -sf "${LITELLM_URL}/v1/models" \
-    -H "Authorization: Bearer ${LITELLM_MASTER_KEY}" 2>/dev/null | \
+  log "Checking agentgateway..."
+  # Any Bearer works: the gateway injects the real NINFER_API_KEY upstream.
+  GATEWAY_MODELS=$(curl -sf "${GATEWAY_URL}/v1/models" \
+    -H "Authorization: Bearer preflight" 2>/dev/null | \
     python3 -c "import sys,json; [print(m['id']) for m in json.load(sys.stdin)['data']]" 2>/dev/null || echo "")
-  if echo "$LITELLM_MODELS" | grep -q "$LITELLM_MODEL"; then
-    pass "LiteLLM has model: $LITELLM_MODEL"
+  if [ -n "$GATEWAY_MODELS" ]; then
+    pass "agentgateway /v1/models responds"
   else
-    warn "LiteLLM model list: $LITELLM_MODELS (expected $LITELLM_MODEL)"
+    fail "agentgateway /v1/models not responding ($GATEWAY_URL)"
+  fi
+
+  # Check that the resident model is registered
+  if echo "$GATEWAY_MODELS" | grep -q "$GATEWAY_MODEL"; then
+    pass "agentgateway has model: $GATEWAY_MODEL"
+  else
+    warn "agentgateway model list: $GATEWAY_MODELS (expected $GATEWAY_MODEL)"
   fi
 fi
 

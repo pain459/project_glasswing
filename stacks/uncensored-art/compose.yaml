@@ -11,7 +11,7 @@ name: glasswing-uncensored-art
 #
 # Lifecycle: this stack is booted/stopped as a unit by the reconcile trigger
 # (see reconcile-uncensored-art.sh). It is NOT a NInfer model and is not routed
-# through LiteLLM; the orchestrator is reached directly on its port.
+# through the gateway; the orchestrator is reached directly on its port.
 
 services:
   # ── Orchestrator: Inkling 2 Mini Uncensored (llama.cpp server) ──────────

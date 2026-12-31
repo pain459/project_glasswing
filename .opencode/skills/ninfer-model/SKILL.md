@@ -5,8 +5,8 @@ description: Onboard a new NInfer model into Glasswing — research the artifact
 
 # NInfer Model Onboarding
 
-Take a model from "I want to run this" to "it serves through LiteLLM and is
-benchmarked". Research and judgment live here; mechanical file edits live in
+Take a model from "I want to run this" to "it serves through the gateway and
+is benchmarked". Research and judgment live here; mechanical file edits live in
 `scripts/ninfer-onboard.sh`.
 
 ## Division of labour
@@ -29,8 +29,8 @@ These come from the user and are not negotiable without asking:
    wait. The user decides when a container starts.
 3. **Nothing existing is modified in place.** Additive only. Rollback must be
    one command.
-4. **LiteLLM is the only provider path.** Do not reintroduce a direct `ninfer`
-   provider. See `config/opencode/README.md`.
+4. **agentgateway is the only provider path.** Do not reintroduce a direct
+   `ninfer` provider. See `config/opencode/README.md`.
 5. **One container at a time.** The RTX 4090 fits exactly one resident model.
 
 ## Workflow
@@ -108,9 +108,8 @@ These come from the user and are not negotiable without asking:
     ```
 
     The JSON schema is in the script header. It writes the compose service,
-    both `.ini` files, the reconcile branch, the LiteLLM route, the OpenCode
-    entry, the `.env.example` block, the `models.lock.json` entry, and updates
-    **both** copies of the autoswitch plugin.
+    both `.ini` files, the reconcile branch, the `.env.example` block, and the
+    `models.lock.json` entry.
 
 12. Fill in the provenance fields the script left as a placeholder in
     `models.lock.json`: artifact repository, revision, filename, bytes,
@@ -118,12 +117,8 @@ These come from the user and are not negotiable without asking:
 
 ### Phase 4 — Verify
 
-13. Restart LiteLLM so the route loads. The config is bind-mounted but read at
-    container start:
-
-    ```bash
-    docker restart glasswing-litellm
-    ```
+13. Register the model with the gateway: add it to the agentgateway llm config
+    (glasswing-k8s) and the global OpenCode config (`glasswing` provider).
 
 14. **Ask the user before starting the model.** Then:
 
@@ -142,7 +137,7 @@ These come from the user and are not negotiable without asking:
 
     `/health` reports router health, not model load state.
 
-16. Smoke test through LiteLLM, then benchmark:
+16. Smoke test through the gateway, then benchmark:
 
     ```bash
     scripts/ninfer-bench.py <model-id> 150000 3
@@ -197,17 +192,17 @@ python3 -c "
 import json
 h = json.load(open('$HOME/.config/opencode/opencode.json'))
 print('default:', h['model'])
-print('defined:', list(h['providers']['litellm']['models']))
+print('defined:', list(h['providers']['glasswing']['models']))
 "
 ```
 
-A model missing from `NINFER_MODELS` makes autoswitch a silent no-op. The
-symptom is LiteLLM's `Invalid model name passed in model=...` with a perfectly
-configured backend.
+A model missing from the gateway config makes the picker and context limits
+wrong; the symptom is `model ... not found` at the backend with a perfectly
+configured OpenCode.
 
 A default model that is not defined under the provider still *works*, because
-OpenCode passes the unknown ID through to LiteLLM — but the picker and context
-limits will be wrong.
+OpenCode passes the unknown ID through to the gateway — but the picker and
+context limits will be wrong.
 
 ## Reference
 

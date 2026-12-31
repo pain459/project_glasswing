@@ -172,13 +172,6 @@ stacks:
     updated: "2026-11-10"
     build-type: external
     notes: "Self-hosted Chess.com alternative — Stockfish engine + optional Ollama AI coach. SQLite data in /app/data."
-  litellm:
-    image: ghcr.io/berriai/litellm
-    tag: "v1.108.1"
-    mutable: false
-    updated: "2026-11-06"
-    build-type: external
-    notes: "LLM gateway for cost tracking — routes OpenCode NInfer models, tracks spend via Postgres"
   vaultwarden:
     image: vaultwarden/server
     tag: "1.37.2"

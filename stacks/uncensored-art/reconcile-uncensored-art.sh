@@ -6,7 +6,7 @@
 #   reconcile-uncensored-art.sh down    Stop the whole stack (free VRAM).
 #   reconcile-uncensored-art.sh status  Show container states + health.
 #
-# This stack is NOT a NInfer model and is not routed through LiteLLM. It is
+# This stack is NOT a NInfer model and is not routed through the LLM gateway. It is
 # triggered from OpenCode when the `uncensored-art` model is selected (via the
 # ninfer-autoswitch plugin) and torn down when any other model is selected.
 #

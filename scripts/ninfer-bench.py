@@ -1,23 +1,22 @@
 #!/usr/bin/env python3
-"""bench_ninfer.py — decode throughput through LiteLLM at a target prompt size.
+"""bench_ninfer.py — decode throughput through the agentgateway at a target prompt size.
 
 Usage: bench_ninfer.py <model-id> <target-prompt-tokens> [reps]
+
+The gateway (http://192.168.68.62:30105) accepts any Bearer and injects the
+real NINFER_API_KEY upstream, so no key is required.
 """
 import json
-import subprocess
+import os
 import sys
 import time
 import urllib.request
 
-BASE = "http://192.168.68.62:3035"
+BASE = "http://192.168.68.62:30105"
 
 
 def master_key() -> str:
-    out = subprocess.run(
-        ["docker", "exec", "glasswing-litellm", "printenv", "LITELLM_MASTER_KEY"],
-        capture_output=True, text=True, check=True,
-    )
-    return out.stdout.strip()
+    return os.environ.get("NINFER_API_KEY", "bench")
 
 
 def post(payload: dict, key: str, timeout: int = 600) -> dict:

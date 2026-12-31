@@ -24,7 +24,7 @@ workload on the RTX 4090; `scripts/gpu-mode.sh status` reports GPU and NInfer
 state.
 
 ```
-Client (Flowise, AnythingLLM, LiteLLM/OpenCode)
+Client (Flowise, AnythingLLM, agentgateway/OpenCode)
     │
     │  HTTP POST /v1/chat/completions  (Bearer NINFER_API_KEY)
     ▼

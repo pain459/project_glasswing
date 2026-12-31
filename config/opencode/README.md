@@ -29,10 +29,6 @@ Registered gateway models (`llm.models`):
 Only the **resident** model is loaded (single RTX 4090); a non-resident name
 returns `model ... not found` at the backend until switched.
 
-History: the `litellm` provider (`:3035`, spend tracking) and the direct
-`ninfer` provider (port 18080/18086, no tracking) are retired — agentgateway
-is the single canonical path (user direction 2026-12-31).
-
 ## Plugins
 
 `plugins/ninfer-autoswitch.ts` is a tracked copy of the global OpenCode plugin

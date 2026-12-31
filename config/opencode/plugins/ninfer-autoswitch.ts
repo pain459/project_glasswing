@@ -15,9 +15,8 @@ import { resolve } from "node:path";
  * NInfer model residency is NOT managed here. Switching is GitOps-native
  * (`make ninfer-switch` in glasswing-k8s), and switch-model.sh syncs the
  * global opencode config's default model to the resident model afterwards,
- * so opencode works from any directory. (The litellm-provider reconcile was
- * removed 2026-12-31: litellm is retired; agentgateway :30105/v1 is the
- * canonical path, provider `glasswing`.)
+ * so opencode works from any directory. agentgateway :30105/v1 (provider
+ * `glasswing`) is the canonical LLM path.
  *
  * Repo root resolution: walks up from the session's working directory looking
  * for stacks/uncensored-art/reconcile-uncensored-art.sh. Falls back to the

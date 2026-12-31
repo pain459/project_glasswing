@@ -68,7 +68,7 @@
 
 #### Tier 3: Configuration Only
 - **Infisical** (Secrets management)
-- **LiteLLM** (LLM routing)
+- **agentgateway** (LLM routing)
 - **Serena** (Code intelligence)
 - **OpenObserve** (Observability)
 

@@ -90,7 +90,7 @@ make dream DREAM_EXCLUDE=esp32_worldclock
 ## Secrets
 
 `secrets.list` reuses `OPEN_NOTEBOOK_PASSWORD` (/open-notebook),
-`NINFER_API_KEY` (/ninfer), `GATEWAY_MASTER_KEY` (reused from /litellm). They must exist
+`NINFER_API_KEY` (/ninfer), `GATEWAY_MASTER_KEY` (legacy /litellm Infisical path). They must exist
 under the `/dreaming` Infisical path:
 
 ```bash

@@ -19,7 +19,7 @@ the VAE.
 
 ## Lifecycle
 
-This stack is **not** a NInfer model and is **not** routed through LiteLLM. It is
+This stack is **not** a NInfer model and is **not** routed through the gateway. It is
 triggered from OpenCode when the `uncensored-art` model is selected (via the
 `ninfer-autoswitch` plugin), which runs `reconcile-uncensored-art.sh up`.
 Selecting any other model runs `reconcile-uncensored-art.sh down` (VRAM freed).

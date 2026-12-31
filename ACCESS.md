@@ -41,7 +41,6 @@ Host IP: `192.168.68.62` (from `GLASSWING_HOST_IP`, else `stacks/infisical/.env`
 | `baserow` | `baserow` | http://192.168.68.62:3032 | 80/tcp | glasswing | LAN |
 | `wud` | `wud` | http://192.168.68.62:3033 | 3000/tcp | glasswing | LAN |
 | `vaultwarden` | `vaultwarden` | http://192.168.68.62:3034 | 80/tcp | glasswing | LAN |
-| `litellm` | `litellm` | http://192.168.68.62:3035 | 4000/tcp | glasswing | LAN |
 | `patzer` | `patzer` | http://192.168.68.62:3036 | 8800/tcp | glasswing | LAN |
 | `enigma` | `enigma` | http://192.168.68.62:3037 | 3000/tcp | glasswing | LAN |
 | `sudokui` | `sudokui` | http://192.168.68.62:3038 | 3000/tcp | glasswing | LAN |

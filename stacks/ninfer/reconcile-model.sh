@@ -12,8 +12,8 @@
 #   muse-glimmer-1.5-30b-iq3xxs         -> glasswing-ninfer-museglimmer   (:18087)
 #
 # Behavior (switch):
-#   1. Resolve the NInfer API key (Infisical /ninfer, or the LiteLLM container
-#      env as a fallback). Used only for the /v1/models availability probe.
+#   1. Resolve the NInfer API key (Infisical /ninfer). Used only for the
+#      /v1/models availability probe.
 #   2. If the target is healthy, the requested model is listed by /v1/models,
 #      AND no other NInfer container is running -> no-op (already in desired
 #      state). This is the critical guard: /health reports router health, not
@@ -90,8 +90,7 @@ container_state() {
 }
 
 # --- Resolve the NInfer API key (for /v1/models auth) ----------------------
-# Primary: Infisical /ninfer via with-infisical.sh (prints KEY=VALUE lines).
-# Fallback: the LiteLLM container env (it carries NINFER_API_KEY).
+# Infisical /ninfer via with-infisical.sh (prints KEY=VALUE lines).
 resolve_api_key() {
   # with-infisical.sh prints its [INFO]/[PASS] log lines to stdout, so we
   # capture all output and extract the NINFER_API_KEY= line (the last line).
@@ -105,9 +104,6 @@ resolve_api_key() {
       return 0
     fi
   fi
-  # Fallback: read from the LiteLLM container environment.
-  docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' glasswing-litellm 2>/dev/null \
-    | grep '^NINFER_API_KEY=' | head -n1 | cut -d= -f2- || true
 }
 
 API_KEY="$(resolve_api_key || true)"

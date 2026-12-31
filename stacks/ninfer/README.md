@@ -20,7 +20,7 @@ Pinned artifact provenance (repos, revisions, sizes, SHA-256s) lives in
 - **Cache:** `/srv/glasswing/ninfer/cache-<profile>` (created by the Docker daemon on first start)
 - **Secrets:** `NINFER_API_KEY` in Infisical `/ninfer`, injected by `scripts/with-infisical.sh`; no key is committed
 - **API:** OpenAI-compatible `/v1/chat/completions` and `/v1/models`, `/health`, `/metrics`
-- **Provider path:** LiteLLM is the only provider path from OpenCode (`litellm/<model-id>`); routes are in `stacks/litellm/litellm_config.yaml`
+- **Provider path:** agentgateway is the only provider path from OpenCode (`glasswing/<model-id>`); the gateway runs in glasswing-k8s (`manifests/mcp-gateway`)
 
 ## Switching models
 
@@ -34,9 +34,10 @@ no-ops when the target is already healthy and no other NInfer container is runni
 otherwise stops every other NInfer container, starts the target with its compose
 profile, waits for `/health`, and verifies the model is listed in `/v1/models`.
 The global OpenCode plugin (`~/.config/opencode/plugins/ninfer-autoswitch.ts`,
-tracked copy in `config/opencode/plugins/`) calls `make ninfer-model` on model
-selection and awaits completion before dispatching the request. No resident
-process; LiteLLM's retry window (`num_retries=16` × `retry_after=8 s` ≈ 128 s)
+tracked copy in `config/opencode/plugins/`) manages VRAM exclusivity for the
+`uncensored-art` stack only; NInfer residency is switched with `make ninfer-model`
+(compose era) or `make ninfer-switch` in glasswing-k8s (k8s era). No resident
+process; the agentgateway retry window (16 attempts × 8 s backoff ≈ 128 s)
 covers cold starts as a safety net.
 
 Manual compose control (with Infisical injection):
@@ -50,11 +51,12 @@ Manual compose control (with Infisical injection):
 
 Use the `ninfer-model` skill plus `scripts/ninfer-onboard.sh` (JSON on stdin,
 `--dry-run` first). The executor writes the config dir, compose service,
-reconcile branch, `.env.example` vars, `models.lock.json` entry, LiteLLM route,
-`opencode.jsonc` entry, both plugin copies, and never starts a container.
+reconcile branch, `.env.example` vars, `models.lock.json` entry, and never
+starts a container.
 Create `/srv/glasswing/ninfer/cache-<profile>` (or let Docker create it on first
-start), verify SHA-256 against upstream `SHA256SUMS`, then restart LiteLLM and
-switch with `make ninfer-model MODEL=<id>`.
+start), verify SHA-256 against upstream `SHA256SUMS`, register the model with the
+gateway (agentgateway llm config + global OpenCode config), then switch with
+`make ninfer-model MODEL=<id>`.
 
 ## Native lifecycle endpoints
 

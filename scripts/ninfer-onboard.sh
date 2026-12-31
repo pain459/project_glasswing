@@ -3,8 +3,7 @@
 #
 # Reads a JSON description from stdin and writes every file a new NInfer model
 # needs: compose service, router config, model preset, reconcile branch,
-# LiteLLM route, OpenCode entry, .env.example block, models.lock.json entry,
-# and BOTH copies of the autoswitch plugin.
+# .env.example block, and models.lock.json entry.
 #
 # This script does NO judgment. It does not research artifacts, pick prices,
 # choose speculative decoding, or download anything. Those decisions belong to
@@ -33,10 +32,6 @@
 #   default_reasoning_effort — none|minimal|low|medium|high|xhigh          (required)
 #   expert_residency         — "host" or "device" (MoE only; omit for dense)
 #   expert_cache_mib         — integer, e.g. 14336 (MoE only; omit for dense)
-#   context_limit            — OpenCode context limit, e.g. 262144          (required)
-#   cost_input               — per-token input cost, e.g. 0.0000000459      (required)
-#   cost_output              — per-token output cost                        (required)
-#   cost_cache_read          — per-token cached input cost                  (required)
 #   lock                     — object with artifact provenance for models.lock.json (optional)
 #
 # No silent Qwen4 defaults: kv_dtype and thinking controls are explicit inputs.
@@ -122,10 +117,6 @@ DEFAULT_REASONING_EFFORT="$(req default_reasoning_effort)"
 # Expert fields are optional as a pair (dense models have no routed experts).
 EXPERT_RESIDENCY="$(jq -r '.expert_residency // ""' <<<"$JSON")"
 EXPERT_CACHE_MIB="$(jq -r '.expert_cache_mib // ""' <<<"$JSON")"
-CONTEXT_LIMIT="$(req context_limit)"
-COST_INPUT="$(req cost_input)"
-COST_OUTPUT="$(req cost_output)"
-COST_CACHE_READ="$(req cost_cache_read)"
 
 # ── Validation ─────────────────────────────────────────────────────────────
 
@@ -160,7 +151,6 @@ COMPOSE_FILE="$ROOT/stacks/ninfer/compose.yaml"
 RECONCILE="$ROOT/stacks/ninfer/reconcile-model.sh"
 ENV_EXAMPLE="$ROOT/stacks/ninfer/.env.example"
 LOCK="$ROOT/stacks/ninfer/models.lock.json"
-LITELLM_CONFIG="$ROOT/stacks/litellm/litellm_config.yaml"
 OPENCODE_JSONC="$ROOT/opencode.jsonc"
 PLUGIN_REPO="$ROOT/config/opencode/plugins/ninfer-autoswitch.ts"
 PLUGIN_HOST="$HOME/.config/opencode/plugins/ninfer-autoswitch.ts"
@@ -198,10 +188,6 @@ echo "  $COMPOSE_FILE                (append $SERVICE service)"
 echo "  $RECONCILE                   (add $MODEL_ID branch)"
 echo "  $ENV_EXAMPLE                 (append NINFER_${PROFILE^^}_* vars)"
 echo "  $LOCK                        (append model + runtime entry)"
-echo "  $LITELLM_CONFIG              (append route)"
-echo "  $OPENCODE_JSONC              (append model entry)"
-echo "  $PLUGIN_REPO                 (add to NINFER_MODELS)"
-echo "  $PLUGIN_HOST                 (add to NINFER_MODELS)"
 
 if [[ "$DRY_RUN" == true ]]; then
   ok "dry run — nothing written"
@@ -494,150 +480,14 @@ PY
 
 ok "appended to models.lock.json"
 
-# ── Write: LiteLLM route ───────────────────────────────────────────────────
-
-python3 - "$LITELLM_CONFIG" "$MODEL_ID" "$SERVICE" "$COST_INPUT" "$COST_OUTPUT" "$COST_CACHE_READ" <<'PY'
-import sys, re
-path, model_id, service, ci, co, cc = sys.argv[1:7]
-text = open(path).read()
-
-block = f"""  - model_name: {model_id}
-    litellm_params:
-      model: openai/{model_id}
-      api_base: http://{service}:8080/v1
-      api_key: os.environ/NINFER_API_KEY
-      input_cost_per_token: {ci}
-      output_cost_per_token: {co}
-      cache_read_input_token_cost: {cc}
-"""
-
-m = re.search(r"^litellm_settings:", text, flags=re.M)
-if not m:
-    sys.exit("litellm_config.yaml has no litellm_settings block")
-text = text[:m.start()] + block + "\n" + text[m.start():]
-open(path, "w").write(text)
-PY
-
-ok "appended route to litellm_config.yaml"
-
-# ── Write: OpenCode model entry ────────────────────────────────────────────
-
-python3 - "$OPENCODE_JSONC" "$MODEL_ID" "$DISPLAY_NAME" "$CONTEXT_LIMIT" <<'PY'
-import sys, re
-path, model_id, name, limit = sys.argv[1:5]
-text = open(path).read()
-
-# opencode.jsonc is JSONC. Strip line comments to parse, then re-insert into
-# the ORIGINAL text so comments survive.
-stripped = re.sub(r"^(\s*)//.*$", r"\1", text, flags=re.M)
-
-import json
-data = json.loads(stripped)
-models = data.get("providers", {}).get("litellm", {}).get("models")
-if models is None:
-    sys.exit("opencode.jsonc has no litellm provider models block")
-if model_id in models:
-    sys.exit(0)  # already present
-
-# Locate the litellm provider's "models": { ... } object in the original text
-# by tracking brace depth from its opening brace, respecting strings.
-m = re.search(r'"litellm"\s*:\s*{', text)
-if not m:
-    sys.exit("no litellm provider in opencode.jsonc")
-mm = re.search(r'"models"\s*:\s*{', text[m.end():])
-if not mm:
-    sys.exit("litellm provider has no models block")
-open_brace = m.end() + mm.end() - 1  # index of the '{'
-
-depth = 0
-in_str = False
-esc = False
-close = None
-for i in range(open_brace, len(text)):
-    ch = text[i]
-    if in_str:
-        if esc:
-            esc = False
-        elif ch == "\\":
-            esc = True
-        elif ch == '"':
-            in_str = False
-        continue
-    if ch == '"':
-        in_str = True
-    elif ch == "{":
-        depth += 1
-    elif ch == "}":
-        depth -= 1
-        if depth == 0:
-            close = i
-            break
-if close is None:
-    sys.exit("could not find the end of the litellm models block")
-
-entry = f'''        "{model_id}": {{
-          "name": "{name}",
-          "limit": {{
-            "context": {limit},
-            "output": 8192
-          }}
-        }}'''
-
-# Insert after the last existing entry: walk back over whitespace before '}'.
-head = text[:close].rstrip()
-# The last entry may not end with a comma.
-needs_comma = not head.endswith(",")
-sep = ",\n" if needs_comma else "\n"
-text = head + sep + entry + "\n      " + text[close:]
-open(path, "w").write(text)
-PY
-
-ok "appended model to opencode.jsonc"
-
-# ── Write: plugin (BOTH copies) ────────────────────────────────────────────
-
-add_to_plugin() {
-  local file="$1"
-  [[ -f "$file" ]] || { info "skip (missing): $file"; return; }
-  python3 - "$file" "$MODEL_ID" <<'PY'
-import sys, re
-path, model_id = sys.argv[1:3]
-text = open(path).read()
-m = re.search(r"const NINFER_MODELS = new Set\(\[(.*?)\]\);", text, flags=re.S)
-if not m:
-    sys.exit("no NINFER_MODELS set found")
-body = m.group(1)
-if f'"{model_id}"' in body:
-    sys.exit(0)  # already present
-new_body = body.rstrip()
-if not new_body.endswith(","):
-    new_body += ","
-new_body += f'\n  "{model_id}",\n'
-text = text[:m.start(1)] + new_body + text[m.end(1):]
-open(path, "w").write(text)
-PY
-  ok "updated NINFER_MODELS in $file"
-}
-
-add_to_plugin "$PLUGIN_REPO"
-add_to_plugin "$PLUGIN_HOST"
-
 # ── Final verification ─────────────────────────────────────────────────────
 
 info "Verifying..."
 
 bash -n "$RECONCILE" || fail "reconcile-model.sh is not valid bash after patching"
 python3 -c "import json;json.load(open('$LOCK'))" || fail "models.lock.json is not valid JSON"
-python3 -c "
-import json,re,sys
-s=re.sub(r'^\s*//.*$','',open('$OPENCODE_JSONC').read(),flags=re.M)
-d=json.loads(s)
-assert '$MODEL_ID' in d['providers']['litellm']['models'], 'model missing from opencode.jsonc'
-" || fail "opencode.jsonc is invalid or the model is missing"
 python3 -c "import yaml;yaml.safe_load(open('$COMPOSE_FILE'))" 2>/dev/null \
   || info "warn: could not validate compose.yaml (pyyaml unavailable)"
-python3 -c "import yaml;yaml.safe_load(open('$LITELLM_CONFIG'))" 2>/dev/null \
-  || info "warn: could not validate litellm_config.yaml (pyyaml unavailable)"
 
 # Both plugin copies must agree.
 if [[ -f "$PLUGIN_HOST" && -f "$PLUGIN_REPO" ]]; then
@@ -657,8 +507,9 @@ Next steps (the skill performs these, this script does not):
          hf download <repo> <file> --local-dir /mnt/storage/ninfer/models/...
   2. Verify the SHA-256 against upstream SHA25SUMS.
   3. Create the cache mount:  mkdir -p /srv/glasswing/ninfer/cache-$PROFILE
-  4. Restart LiteLLM to load the route:
-       docker restart glasswing-litellm
+  4. Register the model with the gateway: add it to the agentgateway llm
+     config (glasswing-k8s) and the global OpenCode config (glasswing
+     provider) — see config/opencode/README.md.
   5. Start the service and verify:
        make ninfer-model MODEL=$MODEL_ID
   6. Benchmark:

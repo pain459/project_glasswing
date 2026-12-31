@@ -1,8 +1,13 @@
 # Electricity-Based Token Pricing for OpenCode
 
+> **Status (2026-12-31):** the LiteLLM stack is retired — agentgateway is the
+> gateway now (the rates are carried over in glasswing-k8s
+> `manifests/mcp-gateway.yaml`). Ledger/table references below are historical
+> (LiteLLM-era Postgres stores).
+
 ## Overview
 
-OpenCode and the LiteLLM gateway price every inference request in electricity on
+OpenCode and the gateway price every inference request in electricity on
 Pathfinder (RTX 4090, **₹9/kWh — user-confirmed tariff: 1 unit = ₹9**), so the
 spend ledger reflects what the hardware actually consumed rather than cloud API
 prices.
@@ -73,7 +78,7 @@ tokens, and cached tokens carry their share of the idle cost.
 
 ### Booked Rates (2026-11-15)
 
-LiteLLM and OpenCode both define `cost_per_token` and `cost.*` as **USD** per
+The gateway and OpenCode both define `cost_per_token` and `cost.*` as **USD** per
 token (per million in the OpenCode config). Book USD; derive ₹ at ₹94.91/USD.
 
 | Token type | ₹/MTok | $/MTok | Per-token (config, USD) |
@@ -107,7 +112,7 @@ VRAM headroom. User decision: "We will mostly use qwen anyways."
 
 ### Configuration Files
 
-- **Gateway (authoritative):** `stacks/litellm/litellm_config.yaml`
+- **Gateway (authoritative):** glasswing-k8s `manifests/mcp-gateway.yaml` (carried over from `stacks/litellm/litellm_config.yaml`)
 - **OpenCode client (display):** `~/.config/opencode/opencode.json`
 - **OpenCode template:** `config/opencode/opencode.example.json`
 
@@ -164,7 +169,7 @@ and the ₹171.68 figure is the attribution target for the calibration set.
 To verify the new rates are in effect:
 1. Send a test request through the gateway.
 2. Check the spend row: `cost = cached × 6.2e-9 + fresh_input × 4.59e-8 + output × 1.3925e-6`, and confirm it is a plausible **dollar** amount (a ~24k-token cached request should cost roughly $0.0003, not $0.026).
-3. Run `python3 scripts/opencode-costs.py` to confirm the ledger is clean.
+3. (Historical) `scripts/opencode-costs.py` confirmed the ledger was clean — retired with the stack.
 
 ### Assumptions & Caveats
 

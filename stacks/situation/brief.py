@@ -229,7 +229,7 @@ def gather_openobserve_errors() -> dict:
 
 
 def gather_gateway_spend() -> dict:
-    """Get recent LLM spend and cache-hit rate from the gateway (LiteLLM-era /spend/logs API; agentgateway has no spend endpoint — returns unavailable)."""
+    """Get recent LLM spend and cache-hit rate from the gateway (legacy /spend/logs API; agentgateway has no spend endpoint — returns unavailable)."""
     if not GATEWAY_MASTER_KEY:
         return {"available": False, "note": "Gateway master key not configured"}
 

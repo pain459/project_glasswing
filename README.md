@@ -225,7 +225,6 @@ Every lifecycle target calls the same `run_compose` macro. It validates the stac
 | Stack | Port(s) | Purpose |
 | --- | --- | --- |
 | `ninfer` | 18082, 18084, 18086, 18087 | Profile-gated NInfer inference on the RTX 4090 (one resident model) |
-| `litellm` | 3035 | OpenAI-compatible gateway with token and cost tracking |
 | `flowise` | 3002 | Visual agent flows |
 | `uptime-kuma` | 3003 | Availability checks |
 | `dbgate` | 3004 | Database client |
@@ -270,7 +269,7 @@ through `extends`. See [Compose conventions](MAINTENANCE.md#compose-conventions)
 
 The host-installed OpenCode binary is `/home/ravik/.opencode/bin/opencode`; there is
 no OpenCode container or web UI. Its global configuration at
-`/home/ravik/.config/opencode/opencode.json` selects `litellm/qwen4-35b-a3b-ud`
+`/home/ravik/.config/opencode/opencode.json` selects `glasswing/qwen4-35b-a3b-gsq-iq3xxs-uncensored`
 and connects to several remote MCP servers on loopback. The non-secret,
 restorable reference is `config/opencode/opencode.example.json`. Use
 `./scripts/sync-opencode-config.sh` to refresh that snapshot and
@@ -300,7 +299,7 @@ context, `int8` KV). See `stacks/ninfer/README.md` and `models.lock.json` for
 the pinned artifacts and settings. Embeddings run on TEI (`stacks/tei/`), so
 they never compete with the coding model for VRAM.
 
-LiteLLM is the only provider path from OpenCode; `make ai-preflight` validates
+agentgateway (`:30105/v1`) is the only provider path from OpenCode; `make ai-preflight` validates
 the container settings, the effective host OpenCode model configuration, GPU
 visibility, and a real standalone prompt.
 
